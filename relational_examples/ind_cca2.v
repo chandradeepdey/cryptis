@@ -1,10 +1,10 @@
 (** * IND-CCA2 for nondeterministic asymmetric encryption
 
 The attacker has a decryption oracle for every ciphertext but the
-challenge.  Alice keeps the challenge in a cell that is written once, and
-the oracle reads it.
+challenge.  Alice keeps the challenge in a lock-protected cell that is
+written once, and the oracle reads it.
 
-- [Cell]: the invariant of the cell.  Before the challenge it holds the
+- [Cell]: the lock resource for the cell.  Before the challenge it holds the
   never-sealed tokens of Alice's key, so no ciphertext under the key is
   honest.  Afterwards it holds the tokens of every other payload, so the
   challenge is the only honest one.
@@ -24,7 +24,6 @@ Unset Printing Implicit Defensive.
 
 Abbreviation ind_cca2N := (nroot.@"ind_cca2").
 Abbreviation storeN := (ind_cca2N.@"store").
-Abbreviation cellN := (ind_cca2N.@"cell").
 
 Section CCA2.
 
@@ -48,15 +47,20 @@ A --> *: {nonce, msg_b}@pkA
 The oracle answers every query [t] with the payload of [t] under [skA],
 except for the challenge ciphertext. *)
 
-Definition oracle : val := rec: "loop" "c" "sk" "chal" :=
+Definition oracle : val := rec: "loop" "sys" "c" "sk" "lk" "chal" :=
   let: "t" := recv "c" in
-  (match: open "sk" "t" with
-     SOME "u" =>
-       if: (match: !"chal" with SOME "ct" => eq_term "ct" "t" | NONE => #false end)
-       then send "c" (TInt 0) else send "c" "u"
-   | NONE => send "c" (TInt 0)
-   end);;
-  "loop" "c" "sk" "chal".
+  acquire "sys" "lk";;
+  let: "res" :=
+    match: open "sk" "t" with
+      SOME "u" =>
+        if: (match: !"chal" with SOME "ct" => eq_term "ct" "t" | NONE => #false end)
+        then TInt 0 else "u"
+    | NONE => TInt 0
+    end
+  in
+  release "lk";;
+  send "c" "res";;
+  "loop" "sys" "c" "sk" "lk" "chal".
 
 Definition setup : val := λ: "sys",
   let: "chan_alice" := new_channel "sys" in
@@ -64,21 +68,25 @@ Definition setup : val := λ: "sys",
   let: "skA" := mk_aenc_key #() in
   let: "pkA" := pkey "skA" in
   let: "chal" := ref NONE in
-  spawn "sys" (λ: <>, oracle "chan_oracle" "skA" "chal");;
+  let: "lk" := newlock #() in
+  spawn "sys" (λ: <>, oracle "sys" "chan_oracle" "skA" "lk" "chal");;
   send "chan_alice" "pkA";;
-  ("chan_alice", "skA", "chal").
+  ("chan_alice", "skA", "lk", "chal").
 
 Definition alice (b : bool) : val := λ: "sys",
   let: "s" := setup "sys" in
-  let: "c" := Fst (Fst "s") in
-  let: "skA" := Snd (Fst "s") in
+  let: "c" := Fst (Fst (Fst "s")) in
+  let: "skA" := Snd (Fst (Fst "s")) in
+  let: "lk" := Snd (Fst "s") in
   let: "chal" := Snd "s" in
   let: "pkA" := pkey "skA" in
   let: "msg_0" := recv "c" in
   let: "msg_1" := recv "c" in
   let: "msg" := if: #b then "msg_0" else "msg_1" in
   let: "ct" := nondet_aenc "pkA" (Tag $ N.@"m") "msg" in
+  acquire "sys" "lk";;
   "chal" <- SOME "ct";;
+  release "lk";;
   send "c" "ct";;
   let: "guess" := recv "c" in
   eq_term (TInt 1) "guess".
@@ -191,111 +199,107 @@ Section Game.
 
 Lemma oracle_open_refinement skA skA' (l l' : loc) t t' :
   hypercryptis_ctx -∗
-  inv cellN (cell_inv skA skA' l l') -∗
+  cell_inv skA skA' l l' -∗
   PUB⟨Spec.pkey skA, Spec.pkey skA'⟩ -∗
   publicly_linked (Spec.pkey skA) (Spec.pkey skA') -∗
   PUB⟨t, t'⟩ ={⊤}=∗
-  ⌜Spec.open skA t = None ∧ Spec.open skA' t' = None⌝ ∨
-  ∃ u u', ⌜Spec.open skA t = Some u ∧ Spec.open skA' t' = Some u'⌝ ∗
-    (PUB⟨u, u'⟩ ∨ publicly_linked t t').
+  cell_inv skA skA' l l' ∗
+  (⌜Spec.open skA t = None ∧ Spec.open skA' t' = None⌝ ∨
+   ∃ u u', ⌜Spec.open skA t = Some u ∧ Spec.open skA' t' = Some u'⌝ ∗
+     (PUB⟨u, u'⟩ ∨ publicly_linked t t')).
 Proof.
-iIntros "#Hctx #Hcell #Hpk #Hlink #Ht".
+iIntros "#Hctx Hcell #Hpk #Hlink #Ht".
 iMod (public_open_aenc_fupd with "Hctx Hpk Hlink Ht") as "#Ho";
   first solve_ndisj.
 case eL: (Spec.open skA t) => [u|];
 case eR: (Spec.open skA' t') => [u'|]; iSimpl in "Ho".
-- iModIntro. iRight. iExists u, u'. by iSplit; first by iPureIntro; split.
+- iModIntro. iFrame "Hcell". iRight. iExists u, u'. by iSplit; first by iPureIntro; split.
 - iDestruct "Ho" as "[Hl _]".
-  iInv "Hcell" as "[(_ & _ & >tok & _)|(%pl & %pl' & _ & _ & >tok & _ & >#Hct & _)]".
-  + by iMod (cell_unsealed_l (E:=⊤ ∖ ↑cellN) _ ltac:(solve_ndisj) eL with "Hctx tok Hl") as "[]".
-  + iMod (cell_challenge_l (E:=⊤ ∖ ↑cellN) _ _ ltac:(solve_ndisj) eL with "Hctx tok Hl") as "[%Hu _]".
+  iDestruct "Hcell" as "[(_ & _ & tok & _)|(%pl & %pl' & _ & _ & tok & _ & #Hct & _)]".
+  + by iMod (cell_unsealed_l (E:=⊤) _ ltac:(solve_ndisj) eL with "Hctx tok Hl") as "[]".
+  + iMod (cell_challenge_l (E:=⊤) _ _ ltac:(solve_ndisj) eL with "Hctx tok Hl") as "[%Hu _]".
     move/Spec.open_aenc_key_Some: (eL) => Ht. subst t u.
     iDestruct "Hl" as "[Hl _]". iDestruct "Hct" as "[Hct _]".
     iDestruct (publicly_linked_in_l_agree with "Hl Hct") as %->.
     by rewrite (proj2 (Spec.open_aenc_key_Some _ _ _) eq_refl) in eR.
 - iDestruct "Ho" as "[Hl _]".
-  iInv "Hcell" as "[(_ & _ & _ & >tok)|(%pl & %pl' & _ & _ & _ & >tok & >#Hct & _)]".
-  + by iMod (cell_unsealed_r (E:=⊤ ∖ ↑cellN) _ ltac:(solve_ndisj) eR with "Hctx tok Hl") as "[]".
-  + iMod (cell_challenge_r (E:=⊤ ∖ ↑cellN) _ _ ltac:(solve_ndisj) eR with "Hctx tok Hl") as "[%Hu _]".
+  iDestruct "Hcell" as "[(_ & _ & _ & tok)|(%pl & %pl' & _ & _ & _ & tok & #Hct & _)]".
+  + by iMod (cell_unsealed_r (E:=⊤) _ ltac:(solve_ndisj) eR with "Hctx tok Hl") as "[]".
+  + iMod (cell_challenge_r (E:=⊤) _ _ ltac:(solve_ndisj) eR with "Hctx tok Hl") as "[%Hu _]".
     move/Spec.open_aenc_key_Some: (eR) => Ht'. subst t' u'.
     iDestruct "Hl" as "[_ Hl]". iDestruct "Hct" as "[_ Hct]".
     iDestruct (publicly_linked_in_r_agree with "Hl Hct") as %->.
     by rewrite (proj2 (Spec.open_aenc_key_Some _ _ _) eq_refl) in eL.
-- iModIntro. iLeft. by iPureIntro; split.
+- iModIntro. iFrame "Hcell". iLeft. by iPureIntro; split.
 Qed.
 
-Lemma send_fail_refinement c c' :
-  lrel_channel c c' -∗
-  REL send c (TInt 0) << send c' (TInt 0) : ().
-Proof.
-iIntros "#Hc". iApply (refines_send with "Hc"). iNext. by rewrite public_TInt.
-Qed.
-
-Lemma oracle_refinement c c' skA skA' (l l' : loc) :
+Lemma oracle_refinement adv adv' c c' skA skA' (lk lk' l l' : loc) :
   hypercryptis_ctx -∗
-  inv cellN (cell_inv skA skA' l l') -∗
+  lrel_attacker adv adv' -∗
+  is_lock lk lk' (cell_inv skA skA' l l') -∗
   lrel_channel c c' -∗
   PUB⟨Spec.pkey skA, Spec.pkey skA'⟩ -∗
   publicly_linked (Spec.pkey skA) (Spec.pkey skA') -∗
-  REL oracle c skA #l << oracle c' skA' #l' : ().
+  REL oracle adv c skA #lk #l << oracle adv' c' skA' #lk' #l' : ().
 Proof.
-iIntros "#Hctx #Hcell #Hc #Hpk #Hlink".
+iIntros "#Hctx #Hadv #Hlk #Hc #Hpk #Hlink".
 iLöb as "IH".
 rel_rec_l. rel_rec_r. rel_pures.
 rel_apply (refines_recv with "Hc").
-iIntros (t t') "#Ht"=> /=.
-rel_prims.
-iMod (oracle_open_refinement with "Hctx Hcell Hpk Hlink Ht")
-  as "[[-> ->]|(%u & %u' & [%eL %eR] & #Hu)]".
-- rel_pures.
-  rel_apply (send_fail_refinement with "Hc").
-  iIntros (? ?) "[-> ->]"=> /=.
-  rel_pures. by iApply "IH".
-- rewrite eL eR. rel_pures.
-  rel_load_l_atomic.
-  iInv cellN as "[(Hl & Hl' & >seals & >seals')|(%pl & %pl' & Hl & Hl' & >seals & >seals' & >#Hsu & >#Hstore & #Hct)]" "Hclose".
-  + iDestruct "Hu" as "[#Hu|#Hin]"; last first.
-    { by iMod (cell_unsealed_l (E:=⊤ ∖ ↑cellN) _ ltac:(solve_ndisj) eL with "Hctx seals Hin") as "[]". }
-    iModIntro. iExists _. iFrame "Hl". iIntros "!> Hl".
-    rel_load_r.
-    iMod ("Hclose" with "[Hl Hl' seals seals']") as "_".
-    { iNext. iLeft. iFrame. }
-    rel_pures.
-    rel_apply (refines_send with "Hc Hu").
-    iIntros (? ?) "[-> ->]"=> /=.
-    rel_pures. by iApply "IH".
-  + set ct := TSeal (Spec.pkey skA) pl.
-    set ct' := TSeal (Spec.pkey skA') pl'.
-    iAssert (|={⊤ ∖ ↑cellN}=> (⌜ct = t⌝ ∨ (⌜ct ≠ t⌝ ∗ PUB⟨u, u'⟩)) ∗
-      term_token (Spec.pkey skA)
-        (↑sealN ∖ ↑seal_namespace pl))%I
-      with "[seals]" as ">[#Hcase seals]".
-    { iDestruct "Hu" as "[#Hu|#Hin]".
-      - iFrame. iModIntro. case: (decide (ct = t)) => [e|ne]; first by iLeft.
-        iRight. by iSplit.
-      - iMod (cell_challenge_l (E:=⊤ ∖ ↑cellN) _ _ ltac:(solve_ndisj) eL with "Hctx seals Hin") as "[-> $]".
-        iLeft. iPureIntro. move/Spec.open_aenc_key_Some: eL => ->.
-        by rewrite /ct. }
-    iModIntro. iExists _. iFrame "Hl". iIntros "!> Hl".
-    rel_load_r.
-    iMod ("Hclose" with "[Hl Hl' seals seals']") as "_".
-    { iNext. iRight. iExists pl, pl'. by iFrame "#∗". }
-    rel_prims.
-    iMod (public_part_bij' ct ct' t t' ltac:(solve_ndisj)
-            with "Hctx Hct Ht") as %Hiff.
-    iDestruct "Hcase" as "[%e|[%ne #Hu']]".
-    * have e' : ct' = t' by apply Hiff.
-      rewrite !bool_decide_eq_true_2 //.
-      rel_pures.
-      rel_apply (send_fail_refinement with "Hc").
-      iIntros (? ?) "[-> ->]"=> /=.
-      rel_pures. by iApply "IH".
-    * have ne' : ct' ≠ t' by rewrite -Hiff.
-      rewrite !bool_decide_eq_false_2 //.
-      rel_pures.
-      rel_apply (refines_send with "Hc Hu'").
-      iIntros (? ?) "[-> ->]"=> /=.
-      rel_pures. by iApply "IH".
+iIntros (t t') "#Ht" => /=. rel_pures.
+rel_bind_l (acquire _ _). rel_bind_r (acquire _ _).
+iApply (refines_bind _ _ _ (λ _ _, cell_inv skA skA' l l')%I).
+{ iApply (refines_acquire with "Hadv Hlk"). by iIntros "$". }
+iIntros (? ?) "Hcell" => /=. rel_pures.
+rel_bind_l (match: open _ _ with SOME _ => _ | NONE => _ end)%E.
+rel_bind_r (match: open _ _ with SOME _ => _ | NONE => _ end)%E.
+iApply (refines_bind _ _ _ (λ v v', cell_inv skA skA' l l' ∗ lrel_term v v')%I
+          with "[Hcell]").
+{ rel_prims.
+  iMod (oracle_open_refinement with "Hctx Hcell Hpk Hlink Ht")
+    as "[Hcell [[-> ->]|(%u & %u' & [%eL %eR] & #Hu)]]".
+  - rel_pures. rel_values. iModIntro. iFrame "Hcell".
+    iApply lrel_term_intro. by rewrite public_TInt.
+  - rewrite eL eR. rel_pures.
+    iDestruct "Hcell" as "[(Hl & Hl' & seals & seals')|(%pl & %pl' & Hl & Hl' & seals & seals' & #Hsu & #Hstore & #Hct)]".
+    + iDestruct "Hu" as "[#Hu|#Hin]"; last first.
+      { by iMod (cell_unsealed_l (E:=⊤) _ ltac:(solve_ndisj) eL with "Hctx seals Hin") as "[]". }
+      rel_load_l. rel_load_r. rel_pures. rel_values. iModIntro.
+      iSplitL; first by iLeft; iFrame.
+      by iApply lrel_term_intro.
+    + set ct := TSeal (Spec.pkey skA) pl.
+      set ct' := TSeal (Spec.pkey skA') pl'.
+      iAssert (|={⊤}=> (⌜ct = t⌝ ∨ (⌜ct ≠ t⌝ ∗ PUB⟨u, u'⟩)) ∗
+        term_token (Spec.pkey skA) (↑sealN ∖ ↑seal_namespace pl))%I
+        with "[seals]" as "Htmp".
+      { iDestruct "Hu" as "[#Hu|#Hin]".
+        - iFrame. iModIntro. case: (decide (ct = t)) => [e|ne]; first by iLeft.
+          iRight. by iSplit.
+        - iMod (cell_challenge_l (E:=⊤) _ _ ltac:(solve_ndisj) eL with "Hctx seals Hin") as "[-> $]".
+          iLeft. iPureIntro. move/Spec.open_aenc_key_Some: eL => ->.
+          by rewrite /ct. }
+      iMod "Htmp" as "[#Hcase seals]".
+      rel_load_l. rel_load_r. rel_prims.
+      iMod (public_part_bij' ct ct' t t' ltac:(solve_ndisj)
+              with "Hctx Hct Ht") as %Hiff.
+      iDestruct "Hcase" as "[%e|[%ne #Hu']]".
+      * have e' : ct' = t' by apply Hiff.
+        rewrite !bool_decide_eq_true_2 //.
+        rel_pures. rel_values. iModIntro.
+        iSplitL; first by iRight; iExists pl, pl'; iFrame "#∗".
+        iApply lrel_term_intro. by rewrite public_TInt.
+      * have ne' : ct' ≠ t' by rewrite -Hiff.
+        rewrite !bool_decide_eq_false_2 //.
+        rel_pures. rel_values. iModIntro.
+        iSplitL; first by iRight; iExists pl, pl'; iFrame "#∗".
+        by iApply lrel_term_intro. }
+iIntros (? ?) "(Hcell & %res & %res' & -> & -> & #Hres)" => /=. rel_pures.
+rel_bind_l (release _). rel_bind_r (release _).
+iApply (refines_bind _ _ _ ()%lrel with "[Hcell]").
+{ iApply (refines_release with "Hlk Hcell"). by iSplit. }
+iIntros (? ?) "[-> ->]" => /=. rel_pures.
+rel_apply (refines_send with "Hc Hres").
+iIntros (? ?) "[-> ->]" => /=. rel_pures. by iApply "IH".
 Qed.
 
 Lemma alice_refinement (b b' : bool) :
@@ -355,12 +359,18 @@ iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
 { by rewrite [term_of_aenc_key]unlock. }
 rel_alloc_l l as "Hl". rel_alloc_r l' as "Hl'".
 rel_pures.
-iMod (inv_alloc cellN _ (cell_inv skA skA' l l') with "[Hl Hl' seals_a seals_a']") as "#Hcell".
-{ iNext. iLeft. iFrame. }
+rel_bind_l (newlock _). rel_bind_r (newlock _).
+iApply (refines_bind _ _ _ (λ v v', ∃ lk lk' : loc, ⌜v = #lk⌝ ∗ ⌜v' = #lk'⌝ ∗ is_lock lk lk' (cell_inv skA skA' l l'))%I
+          with "[Hl Hl' seals_a seals_a']").
+{ iApply (refines_newlock (cell_inv skA skA' l l') with "[Hl Hl' seals_a seals_a']").
+  - iLeft. iFrame.
+  - iIntros (lk lk') "#Hlk". iExists lk, lk'. by iFrame "#". }
+iIntros (? ?) "(%lk & %lk' & -> & -> & #Hlk)" => /=.
+rel_pures.
 rel_bind_l (spawn _ _). rel_bind_r (spawn _ _).
 iApply refines_bind.
 { iApply (refines_spawn with "Hadv"). rel_pures.
-  iApply (oracle_refinement with "Hctx Hcell Hchan_oracle Hpub elem_pkA"). }
+  iApply (oracle_refinement with "Hctx Hadv Hlk Hchan_oracle Hpub elem_pkA"). }
 iIntros (? ?) "_" => /=.
 rel_pures.
 rel_apply (refines_send with "Hchan_alice Hpub").
@@ -390,10 +400,13 @@ rel_apply (refines_nondet_aenc skA skA' (N.@"m")
 { by iApply secret_in_linked. }
 iIntros (p p') "_ _ _ _ upd". iModIntro. rel_pures.
 (* Store the challenge and link it. *)
-rel_store_l_atomic.
-iInv cellN as "[(Hl & Hl' & >seals & >seals')|(%pl0 & %pl0' & Hl & Hl' & _ & _ & _ & >#Hstore0 & _)]" "Hclose";
+rel_bind_l (acquire _ _). rel_bind_r (acquire _ _).
+iApply (refines_bind _ _ _ (λ _ _, cell_inv skA skA' l l')%I).
+{ iApply (refines_acquire with "Hadv Hlk"). by iIntros "$". }
+iIntros (? ?) "Hcell" => /=. rel_pures.
+iDestruct "Hcell" as "[(Hl & Hl' & seals & seals')|(%pl1 & %pl1' & _ & _ & _ & _ & _ & #Hstore1 & _)]";
   last first.
-{ by iDestruct (term_meta_token with "token_store Hstore0") as "[]". }
+{ by iDestruct (term_meta_token with "token_store Hstore1") as "[]". }
 iMod (term_meta_set storeN () (↑storeN) (seed_of_aenc_key skA) ltac:(done)
         with "token_store") as "#Hstore".
 rewrite (term_token_difference _ (↑seal_namespace p) (↑sealN));
@@ -401,17 +414,20 @@ rewrite (term_token_difference _ (↑seal_namespace p) (↑sealN));
 rewrite (term_token_spec_difference _ (↑seal_namespace p') (↑sealN));
   last by rewrite /seal_namespace; solve_ndisj.
 iDestruct "seals" as "[seal_p seals]". iDestruct "seals'" as "[seal_p' seals']".
-iMod ("upd" $! (⊤ ∖ ↑cellN) with "[] seal_p seal_p' [holds_a] [holds_a']")
+iMod ("upd" $! ⊤ with "[] seal_p seal_p' [holds_a] [holds_a']")
   as "(_ & _ & #Hsu & #Hct)".
 { iPureIntro. solve_ndisj. }
 { iApply (term_token_drop with "holds_a"). solve_ndisj. }
 { iApply (term_token_spec_drop with "holds_a'"). solve_ndisj. }
-iModIntro. iExists _. iFrame "Hl". iIntros "!> Hl".
-rel_store_r.
-iMod ("Hclose" with "[Hl Hl' seals seals']") as "_".
-{ iNext. iRight. iExists p, p'. by iFrame "#∗". }
-rel_pures.
-rel_apply (refines_send with "Hchan_alice Hct").
+rel_store_l. rel_store_r. rel_pures.
+rel_bind_l (release _). rel_bind_r (release _).
+iApply (refines_bind _ _ _ ()%lrel with "[Hl Hl' seals seals']").
+{ iApply (refines_release with "Hlk [Hl Hl' seals seals']").
+  - iRight. iExists p, p'. by iFrame "#∗".
+  - by iSplit. }
+iIntros (? ?) "[-> ->]". simpl. rel_pures.
+rel_apply (refines_send with "Hchan_alice").
+{ iNext. iExact "Hct". }
 iIntros (? ?) "[-> ->]"=> /=.
 rel_pures.
 rel_apply (refines_recv with "Hchan_alice").
