@@ -9,7 +9,7 @@ From iris.algebra Require Import max_prefix_list.
 From iris.heap_lang Require Import notation proofmode.
 From iris.heap_lang.lib Require Import lock ticket_lock.
 From cryptis Require Import lib term cryptis primitives tactics.
-From cryptis.lib Require Import hmqv.
+From cryptis.examples.hmqv Require Import impl.
 From cryptis.examples Require Import alist.
 
 Set Implicit Arguments.
@@ -32,7 +32,7 @@ Definition AuthEnc : val := λ: "key" "v", senc "key" (Tag $ opN.@"AuthEnc") "v"
 Definition AuthDec : val := λ: "key" "v", sdec "key" (Tag $ opN.@"AuthEnc") "v".
 Definition g := (TInt 0).
 (* The identity of the DH group. *)
-Definition one := TGMul ∅.
+Definition one := TGOne.
 
 Definition OPRF : val := λ: "k",
     λ: "x", H ["x"; (texp (H' "x") "k")].

@@ -4,7 +4,8 @@ From iris.heap_lang Require Import notation proofmode.
 From iris.heap_lang.lib Require Import par.
 From iris.algebra Require Import auth gset.
 From cryptis Require Import lib term cryptis primitives tactics role.
-From cryptis.lib Require Import dh hmqv gmeta nown saved_prop.
+From cryptis.lib Require Import dh gmeta nown saved_prop.
+From cryptis.examples.hmqv.proofs Require Import key.
 
 From cryptis.examples Require Import alist iso_dh.
 From cryptis.examples.opaque Require Import impl.
@@ -22,7 +23,7 @@ Unset Printing Implicit Defensive.
     - The hash/encryption predicates used by the protocol.
 
     The HMQV key-exchange formula and its algebra come from
-    [cryptis/lib/hmqv.v].
+    [examples/hmqv/proofs/key.v].
 
     We state authentication as for [examples/hmqv]: each party can send to its
     peer resources that pertain to the newly established session, and the
@@ -47,7 +48,7 @@ Qed.
 Lemma TExp_g_inj (p p' : nonce) : TExp g p = TExp g p' -> p = p'.
 Proof.
 move=> e; suff : p = p' :> term by case.
-exact: (TExp_injr (Ngmul_neq_unit (t := g) I)).
+exact: (TExp_injr (Ndh_neq_unit (t := g) I)).
 Qed.
 
 (** * Session information
@@ -89,22 +90,23 @@ Definition client_si (uid P_u P_s α x_u X_s p_u : term) : sess_info :=
 Definition client_fresh_set (pw : term) (t : nonce) : gset term :=
   {[TExp (hash_result "H" pw) t]}.
 
-(** The server's view of a session is determined by its key: this is what the
-    game needs to tell two server sessions apart, and what each party needs to
-    read the peer's data off the peer's authenticator. *)
+(** The server's view of a session with a vetted client long-term key shares
+    its key with no other one whose keys are all vetted: this is what each
+    party needs to read the peer's data off the peer's authenticator, and
+    what the game needs to tell two confirmed server sessions apart. *)
 Lemma server_si_key_inj uid α X_u (p_u p_s x_s : nonce)
-                        uid' α' X_u' (p_u' p_s' x_s' : nonce) :
+                        uid' α' (x_u' p_u' p_s' x_s' : nonce) :
   si_key (server_si uid α X_u (TExp g p_u) p_s x_s)
-  = si_key (server_si uid' α' X_u' (TExp g p_u') p_s' x_s') ->
+  = si_key (server_si uid' α' (TExp g x_u') (TExp g p_u') p_s' x_s') ->
   server_si uid α X_u (TExp g p_u) p_s x_s
-  = server_si uid' α' X_u' (TExp g p_u') p_s' x_s'.
+  = server_si uid' α' (TExp g x_u') (TExp g p_u') p_s' x_s'.
 Proof.
 rewrite /si_key /si_K /si_ssid /server_si /=.
 move/hash_result_inj => - [] _ /Spec.of_list_inj [] eK essid.
 move/Spec.tag_inj: eK => - [] _ /Spec.of_list_inj [] eK.
 move/Spec.tag_inj: essid => - [] _ /Spec.of_list_inj [] -> ->.
-have: p_s = p_s' ∧ x_s = x_s' ∧ p_u = p_u' ∧ X_u = X_u'.
-  by apply: (hmqv_K_inj_vetted (g := g) I I _ eK).
+have: p_s = p_s' ∧ x_s = x_s' ∧ p_u = p_u' ∧ X_u = TExp g x_u'.
+  by apply: (hmqv_K_inj (g := g) I _ eK).
 case=> -> [] -> [] -> ->; congruence.
 Qed.
 
@@ -112,12 +114,16 @@ Definition server_session si : Prop :=
   ∃ uid α X_u (p_u p_s x_s : nonce),
     si = server_si uid α X_u (TExp g p_u) p_s x_s.
 
+Definition vetted_server si : Prop :=
+  ∃ uid α (x_u p_u p_s x_s : nonce),
+    si = server_si uid α (TExp g x_u) (TExp g p_u) p_s x_s.
+
 Lemma server_session_key_inj si1 si2 :
-  server_session si1 -> server_session si2 ->
+  server_session si1 -> vetted_server si2 ->
   si_key si1 = si_key si2 -> si1 = si2.
 Proof.
 move=> [uid [α [X_u [p_u [p_s [x_s ->]]]]]].
-move=> [uid' [α' [X_u' [p_u' [p_s' [x_s' ->]]]]]].
+move=> [uid' [α' [x_u' [p_u' [p_s' [x_s' ->]]]]]].
 exact: server_si_key_inj.
 Qed.
 
@@ -137,14 +143,17 @@ Definition share_of (rl : role) si : term :=
   if rl is Init then si_blind si else si_sshare si.
 
 Definition session_of (rl : role) si : Prop :=
-  if rl is Resp then server_session si else True.
+  if rl is Resp then vetted_server si else True.
 
 Lemma share_of_key_inj rl si1 si2 :
   session_of rl si1 -> session_of rl si2 ->
   si_key si1 = si_key si2 -> share_of rl si1 = share_of rl si2.
 Proof.
-case: rl => /= [_ _|ss1 ss2]; first exact: si_key_blind_inj.
-by move=> e; rewrite (server_session_key_inj ss1 ss2 e).
+case: rl => /= [_ _|v1 v2 e]; first exact: si_key_blind_inj.
+have ss1 : server_session si1.
+  case: v1 => [uid [α [x_u [p_u [p_s [x_s ->]]]]]].
+  by exists uid, α, (TExp g x_u), p_u, p_s, x_s.
+by rewrite (server_session_key_inj ss1 v2 e).
 Qed.
 
 Class opaqueGpreS Σ := OpaqueGPreS {
@@ -324,7 +333,7 @@ Proof.
 iIntros "#key (%p & %k & %e & _ & %k_s' & #key' & %ne)".
 case/Spec.of_list_inj: e => ? ek; subst p.
 have {}ek : TNonce k_s = k.
-  by apply: (TExp_injr _ ek); apply: Ngmul_neq_unit.
+  by apply: (TExp_injr _ ek); apply: Ndh_neq_unit.
 iPoseProof (term_meta_agree with "key key'") as "%e".
 subst k. case: ne. by case: e => ->.
 Qed.
@@ -348,7 +357,8 @@ Definition oprf_queried pw b : iProp :=
   Persistent (oprf_queried pw b).
 Proof. apply _. Qed.
 
-Definition oprf_pred pw t : iProp := ∃ b, oprf_queried pw b ∗ ⌜base t = b⌝.
+Definition oprf_pred pw t : iProp :=
+  ∃ b, oprf_queried pw b ∗ ⌜bases t = {[b]}⌝.
 
 Lemma oprf_log_alloc pw : term_token pw (↑opN.@"log") ==∗ oprf_log pw ∅.
 Proof.
@@ -389,20 +399,23 @@ Qed.
 (** Before the file is stolen, the attacker knows the OPRF at a point only if
     the server evaluated it at that point. *)
 Lemma public_oprf pw (k_s : nonce) t :
-  negb (is_exp t) → negb (is_gmul t) →
+  negb (is_dh t) →
   □ (public k_s ↔ ▷ □ stolen pw) -∗
   □ (∀ t', exp_pred k_s t' ↔ ▷ □ oprf_pred pw t') -∗
   public (TExp t k_s) -∗
   ▷ (stolen pw ∨ oprf_queried pw t).
 Proof.
-move=> Nx Nm; iIntros "#s_k #e_k #p".
+move=> tD; iIntros "#s_k #e_k #p".
 iEval (rewrite public_TExp_iff //) in "p".
 iDestruct "p" as "(_ & _ & [p|p] & _)".
 - iDestruct ("s_k" with "p") as "#s". iNext. by iLeft.
 - iDestruct ("e_k" with "p") as "#q". iNext.
   iDestruct "q" as "(%b & q & %e)". iRight.
-  rewrite (base_TExp Nm (mono_num_atom (TNonce k_s) I)) (base_expN Nx) in e.
-  by subst b.
+  have Eb : bases (TExp t k_s) = {[t]}.
+    rewrite bases_TExp ?bases_atom //.
+    exact: (atom_frac_neq0 (t := TNonce k_s) I).
+  have : b ∈ ({[t]} : gset term) by rewrite -Eb e; exact/elem_of_singleton.
+  by move/elem_of_singleton => ?; subst b.
 Qed.
 
 (** * Compromise
@@ -427,7 +440,8 @@ Definition session pw ρ (rl : role) si : iProp :=
   □ (▷ □ ρ si → public (si_key si)) ∗
   (compromised rl si ∗ public (si_key si) ∗
      (public pw ∨ ⌜rl = Init⌝ ∗ impersonable pw) ∨
-   □ (¬ compromised rl si) ∗ □ (public (si_key si) → ▷ □ ρ si)).
+   □ (¬ compromised rl si) ∗ □ (public (si_key si) → ▷ □ ρ si) ∗
+     ⌜vetted_server si⌝).
 
 #[global] Instance session_persistent pw ρ rl si :
   Persistent (session pw ρ rl si).
@@ -445,7 +459,7 @@ Lemma session_ok pw ρ rl si :
   ¬ compromised rl si -∗
   □ (public (si_key si) ↔ ▷ □ ρ si).
 Proof.
-iIntros "(_ & #rel & [(#c & _)|(_ & #ok)]) nc".
+iIntros "(_ & #rel & [(#c & _)|(_ & #ok & _)]) nc".
 - by iDestruct ("nc" with "c") as "[]".
 - iModIntro. by iSplit.
 Qed.
@@ -457,6 +471,13 @@ Lemma session_compromised pw ρ rl si :
 Proof.
 iIntros "(_ & _ & [(_ & #p & #pw)|(#nc & _)]) #c"; first by iSplit.
 by iDestruct ("nc" with "c") as "[]".
+Qed.
+
+Lemma session_vetted pw ρ rl si :
+  session pw ρ rl si -∗ compromised rl si ∨ ⌜vetted_server si⌝.
+Proof.
+iIntros "(_ & _ & [(#c & _)|(_ & _ & %v)])"; first by iLeft.
+by iRight; iPureIntro.
 Qed.
 
 Lemma secret_session pw ρ rl si :
@@ -508,7 +529,7 @@ rewrite big_sepS_singleton.
 iModIntro; iSplit.
 - iIntros "#?"; iApply all_minted_TExp; iSplit => //.
   by rewrite minted_hash_result.
-- rewrite (minted_TExp (t1 := hash_result "H" pw) (t2 := TNonce r) I I);
+- rewrite (minted_TExp (t1 := hash_result "H" pw) (t2 := TNonce r) I);
     last by apply: atom_frac_neq0.
   by iIntros "[_ ?]".
 Qed.
@@ -605,6 +626,7 @@ move=> si.
 iIntros "#[_ HpredSK] #HpredH #p_uid #p_α #key_pu #key_ps #[key_xu s_xu]
          #[key_xs s_xs] #m_SK".
 have ss : server_session si by exists uid, α, (TExp g x_u), p_u, p_s, x_s.
+have vs : vetted_server si by exists uid, α, x_u, p_u, p_s, x_s.
 iModIntro; iSplit.
 - iIntros "#p_SK".
   iDestruct (public_THashE with "HpredSK p_SK") as "[p_t | [_ #rel]]".
@@ -621,8 +643,8 @@ iModIntro; iSplit.
     * iDestruct ("s_xs" with "p") as "f". iNext. by iDestruct "f" as "[]".
     * iDestruct ("s_xu" with "p") as "f". iNext. by iDestruct "f" as "[]".
   + iNext. iDestruct "rel" as "(%si' & %e & %ss' & #rel')".
-    have ek : si_key si = si_key si' by rewrite /si_key e.
-    by rewrite (server_session_key_inj ss ss' ek).
+    have ek : si_key si' = si_key si by rewrite /si_key e.
+    by rewrite -(server_session_key_inj ss' vs ek).
 - iIntros "#rel".
   iApply (public_THashIS with "HpredSK [] []").
   + by iEval (rewrite /si_key minted_hash_result) in "m_SK".

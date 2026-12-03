@@ -4,7 +4,7 @@
 From elpi.apps Require Import locker.
 From reloc Require Import reloc.
 From cryptis Require Import lib.
-From cryptis.lib Require Import sms frac.
+From cryptis.lib Require Import sms poly frac.
 From cryptis.core Require Import term.
 
 Set Implicit Arguments.
@@ -72,27 +72,55 @@ Proof. by rewrite unlock nonces_of_termE /=. Qed.
 Lemma minted_spec_TInv t : minted_spec (TInv t) ⊣⊢ minted_spec t.
 Proof. by rewrite unlock nonces_of_termE. Qed.
 
-Lemma minted_spec_base_exps t :
-  minted_spec t ⊣⊢
-  minted_spec (base t) ∧ [∗ list] t' ∈ elements (exps t), minted_spec t'.
+Lemma minted_spec_TGInv t : minted_spec (TGInv t) ⊣⊢ minted_spec t.
+Proof. by rewrite unlock nonces_of_termE. Qed.
+
+Lemma minted_spec_TOpp t : minted_spec (TOpp t) ⊣⊢ minted_spec t.
+Proof. by rewrite unlock nonces_of_termE. Qed.
+
+Lemma all_minted_spec_TMul t1 t2 :
+  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TMul t1 t2).
 Proof.
-rewrite unlock (nonces_of_term_base_exps t) big_sepS_union_pers.
-by rewrite big_sepS_union_list_pers big_sepL_fmap.
+rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
+move: l_in => /nonces_of_term_TMul_subseteq /elem_of_union [?|?].
+- by iApply "H1".
+- by iApply "H2".
 Qed.
 
-Lemma minted_spec_factors t :
-  minted_spec t ⊣⊢ [∗ list] t' ∈ elements (factors t), minted_spec t'.
+Lemma all_minted_spec_TSum t1 t2 :
+  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TSum t1 t2).
 Proof.
-rewrite unlock (nonces_of_term_factors t).
+rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
+move: l_in => /nonces_of_term_TSum_subseteq /elem_of_union [?|?].
+- by iApply "H1".
+- by iApply "H2".
+Qed.
+
+Lemma minted_spec_TGOne : ⊢ minted_spec TGOne.
+Proof. by rewrite unlock nonces_of_term_TGOne big_sepS_empty. Qed.
+
+Lemma all_minted_spec_TGMul t1 t2 :
+  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TGMul t1 t2).
+Proof.
+rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
+move: l_in => /nonces_of_term_TGMul_subseteq /elem_of_union [?|?].
+- by iApply "H1".
+- by iApply "H2".
+Qed.
+
+Lemma minted_spec_atoms t :
+  minted_spec t ⊣⊢ [∗ list] t' ∈ atoms t, minted_spec t'.
+Proof.
+rewrite unlock (nonces_of_term_atoms t).
 by rewrite big_sepS_union_list_pers big_sepL_fmap.
 Qed.
 
 Lemma minted_spec_TExp t1 t2 :
-  negb (is_exp t1) -> negb (is_gmul t1) -> frac_of t2 ≠ Frac.zero ->
+  negb (is_dh t1) → to_frac t2 ≠ Frac.zero →
   minted_spec (TExp t1 t2) ⊣⊢ minted_spec t1 ∧ minted_spec t2.
 Proof.
-move => nx nm ne.
-by rewrite unlock (nonces_of_term_TExp nx nm ne) big_sepS_union_pers.
+move=> nd ne.
+by rewrite unlock (nonces_of_term_TExp nd ne) big_sepS_union_pers.
 Qed.
 
 Lemma all_minted_spec_TExp t1 t2 :
@@ -105,12 +133,45 @@ move: l_in => /nonces_of_term_TExp_subseteq /elem_of_union [?|?].
 - by iApply "H2".
 Qed.
 
+Lemma all_minted_spec_TExp_mono k (ν : MSet.mset term) :
+  (∀ x, x ∈ ν → negb (is_mod x)) →
+  minted_spec k -∗ □ (∀ x, ⌜x ∈ ν⌝ → minted_spec x) -∗
+  minted_spec (TExp k (TFrac (Poly.mono ν))).
+Proof.
+move=> νA; iIntros "#mk #mν"; iApply all_minted_spec_TExp; iSplit => //.
+iEval (rewrite minted_spec_atoms); iApply big_sepL_forall.
+iIntros (? x xa%list_elem_of_lookup_2); iApply "mν"; iPureIntro.
+move: xa; rewrite elem_of_atoms_frac (to_frac_mono νA).
+rewrite /Frac.vars Frac.num_of_poly Frac.den_of_poly elem_of_app.
+case=> /Poly.elem_of_vars [m [mr xm]]; last first.
+  move: mr xm; rewrite Poly.oneE Poly.elem_of_monos_mono => ->.
+  by move=> xm; case: (MSet.not_elem_of_empty _ xm).
+by move: mr xm; rewrite Poly.elem_of_monos_mono => ->.
+Qed.
+
+Lemma minted_spec_dh t k :
+  to_frac (log k t) ≠ Frac.zero →
+  minted_spec t ⊢ minted_spec k ∧
+    □ ∀ y, ⌜y ∈ Frac.vars (to_frac (log k t))⌝ → minted_spec y.
+Proof.
+move=> nk; iIntros "#m"; iSplit.
+  by iApply (subterm_minted_spec with "m"); exact: subterm_log_base.
+iIntros "!> %y %yv"; iApply (subterm_minted_spec with "m").
+by apply: subterm_log; apply/elem_of_atoms_frac.
+Qed.
+
+Lemma minted_spec_bases t :
+  minted_spec t ⊢ [∗ set] k ∈ bases t, minted_spec k.
+Proof.
+iIntros "#m"; iApply big_sepS_intro; iIntros "!> %k %kt".
+by iDestruct (minted_spec_dh (proj1 (elem_of_bases k t) kt) with "m") as "[$ _]".
+Qed.
+
 Lemma minted_spec_nonces_of_term t :
   minted_spec t ⊣⊢ [∗ set] a ∈ nonces_of_term t, minted_spec (TNonce a).
 Proof.
-rewrite {1}unlock !big_sepS_forall; iSplit; iIntros "#H %a %a_t".
-- by rewrite minted_spec_TNonce; iApply "H".
-- by rewrite -minted_spec_TNonce; iApply "H".
+rewrite {1}unlock. apply: big_sepS_proper => a a_t.
+by rewrite minted_spec_TNonce.
 Qed.
 
 Lemma minted_spec_to_list t ts :

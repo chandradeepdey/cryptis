@@ -60,13 +60,13 @@ rel_values.
 Qed.
 
 Lemma refines_tmul_l E K e t1 t2 Ψ :
-  (REL fill K (TMul {[+ t1; t2 +]} : expr) << e @ E : Ψ) -∗
+  (REL fill K (TMul t1 t2 : expr) << e @ E : Ψ) -∗
   REL fill K (tmul t1 t2) << e @ E : Ψ.
 Proof. pure_twp_rel twp_tmul. Qed.
 
 Lemma refines_tmul_r E K e t1 t2 Ψ :
   ↑specN ⊆ E →
-  (REL e << fill K (TMul {[+ t1; t2 +]} : expr) @ E : Ψ) -∗
+  (REL e << fill K (TMul t1 t2 : expr) @ E : Ψ) -∗
   REL e << fill K (tmul t1 t2) @ E : Ψ.
 Proof. pure_twp_rel twp_tmul. Qed.
 
@@ -82,24 +82,57 @@ Lemma refines_tinv_r E K e t Ψ :
 Proof. pure_twp_rel twp_tinv. Qed.
 
 Lemma refines_tone_l E K e Ψ :
-  (REL fill K (TMul ∅ : expr) << e @ E : Ψ) -∗
+  (REL fill K (TOne : expr) << e @ E : Ψ) -∗
   REL fill K (tone #()) << e @ E : Ψ.
 Proof. pure_twp_rel twp_tone. Qed.
 
 Lemma refines_tone_r E K e Ψ :
   ↑specN ⊆ E →
-  (REL e << fill K (TMul ∅ : expr) @ E : Ψ) -∗
+  (REL e << fill K (TOne : expr) @ E : Ψ) -∗
   REL e << fill K (tone #()) @ E : Ψ.
 Proof. pure_twp_rel twp_tone. Qed.
 
+Lemma refines_tadd_l E K e t1 t2 Ψ :
+  (REL fill K (TSum t1 t2 : expr) << e @ E : Ψ) -∗
+  REL fill K (tadd t1 t2) << e @ E : Ψ.
+Proof. pure_twp_rel twp_tadd. Qed.
+
+Lemma refines_tadd_r E K e t1 t2 Ψ :
+  ↑specN ⊆ E →
+  (REL e << fill K (TSum t1 t2 : expr) @ E : Ψ) -∗
+  REL e << fill K (tadd t1 t2) @ E : Ψ.
+Proof. pure_twp_rel twp_tadd. Qed.
+
+Lemma refines_topp_l E K e t Ψ :
+  (REL fill K (TOpp t : expr) << e @ E : Ψ) -∗
+  REL fill K (topp t) << e @ E : Ψ.
+Proof. pure_twp_rel twp_topp. Qed.
+
+Lemma refines_topp_r E K e t Ψ :
+  ↑specN ⊆ E →
+  (REL e << fill K (TOpp t : expr) @ E : Ψ) -∗
+  REL e << fill K (topp t) @ E : Ψ.
+Proof. pure_twp_rel twp_topp. Qed.
+
+Lemma refines_tzero_l E K e Ψ :
+  (REL fill K (TZero : expr) << e @ E : Ψ) -∗
+  REL fill K (tzero #()) << e @ E : Ψ.
+Proof. pure_twp_rel twp_tzero. Qed.
+
+Lemma refines_tzero_r E K e Ψ :
+  ↑specN ⊆ E →
+  (REL e << fill K (TZero : expr) @ E : Ψ) -∗
+  REL e << fill K (tzero #()) @ E : Ψ.
+Proof. pure_twp_rel twp_tzero. Qed.
+
 Lemma refines_tgmul_l E K e t1 t2 Ψ :
-  (REL fill K (TGMul {[+ t1; t2 +]} : expr) << e @ E : Ψ) -∗
+  (REL fill K (TGMul t1 t2 : expr) << e @ E : Ψ) -∗
   REL fill K (tgmul t1 t2) << e @ E : Ψ.
 Proof. pure_twp_rel twp_tgmul. Qed.
 
 Lemma refines_tgmul_r E K e t1 t2 Ψ :
   ↑specN ⊆ E →
-  (REL e << fill K (TGMul {[+ t1; t2 +]} : expr) @ E : Ψ) -∗
+  (REL e << fill K (TGMul t1 t2 : expr) @ E : Ψ) -∗
   REL e << fill K (tgmul t1 t2) @ E : Ψ.
 Proof. pure_twp_rel twp_tgmul. Qed.
 
@@ -115,13 +148,13 @@ Lemma refines_tginv_r E K e t Ψ :
 Proof. pure_twp_rel twp_tginv. Qed.
 
 Lemma refines_tgone_l E K e Ψ :
-  (REL fill K (TGMul ∅ : expr) << e @ E : Ψ) -∗
+  (REL fill K (TGOne : expr) << e @ E : Ψ) -∗
   REL fill K (tgone #()) << e @ E : Ψ.
 Proof. pure_twp_rel twp_tgone. Qed.
 
 Lemma refines_tgone_r E K e Ψ :
   ↑specN ⊆ E →
-  (REL e << fill K (TGMul ∅ : expr) @ E : Ψ) -∗
+  (REL e << fill K (TGOne : expr) @ E : Ψ) -∗
   REL e << fill K (tgone #()) @ E : Ψ.
 Proof. pure_twp_rel twp_tgone. Qed.
 
@@ -145,6 +178,18 @@ Definition rel_prim_l_tone (v1 : val) : RelPrimL Σ (tone v1) _ :=
   refines_tone_l.
 Definition rel_prim_r_tone (v1 : val) : RelPrimR Σ (tone v1) _ :=
   refines_tone_r.
+Definition rel_prim_l_tadd (v1 v2 : val) : RelPrimL Σ (tadd v1 v2) _ :=
+  refines_tadd_l.
+Definition rel_prim_r_tadd (v1 v2 : val) : RelPrimR Σ (tadd v1 v2) _ :=
+  refines_tadd_r.
+Definition rel_prim_l_topp (v1 : val) : RelPrimL Σ (topp v1) _ :=
+  refines_topp_l.
+Definition rel_prim_r_topp (v1 : val) : RelPrimR Σ (topp v1) _ :=
+  refines_topp_r.
+Definition rel_prim_l_tzero (v1 : val) : RelPrimL Σ (tzero v1) _ :=
+  refines_tzero_l.
+Definition rel_prim_r_tzero (v1 : val) : RelPrimR Σ (tzero v1) _ :=
+  refines_tzero_r.
 Definition rel_prim_l_tgmul (v1 v2 : val) : RelPrimL Σ (tgmul v1 v2) _ :=
   refines_tgmul_l.
 Definition rel_prim_r_tgmul (v1 v2 : val) : RelPrimR Σ (tgmul v1 v2) _ :=
@@ -166,6 +211,9 @@ End Proofs.
   rel_prim_l_tmul rel_prim_r_tmul
   rel_prim_l_tinv rel_prim_r_tinv
   rel_prim_l_tone rel_prim_r_tone
+  rel_prim_l_tadd rel_prim_r_tadd
+  rel_prim_l_topp rel_prim_r_topp
+  rel_prim_l_tzero rel_prim_r_tzero
   rel_prim_l_tgmul rel_prim_r_tgmul
   rel_prim_l_tginv rel_prim_r_tginv
   rel_prim_l_tgone rel_prim_r_tgone

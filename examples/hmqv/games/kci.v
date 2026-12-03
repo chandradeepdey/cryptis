@@ -4,7 +4,7 @@ From iris.heap_lang Require Import notation proofmode adequacy.
 From iris.heap_lang.lib Require Import par assert.
 From cryptis Require Import lib cryptis primitives tactics role adequacy.
 From cryptis.examples Require Import hmqv.
-From cryptis.lib Require Import hmqv.
+From cryptis.examples.hmqv.proofs Require Import key.
 From cryptis.primitives Require Import attacker.
 
 Set Implicit Arguments.
@@ -39,7 +39,7 @@ Lemma kci_key_secrecy rl si (p : nonce) :
   □ (public (si_key si) → ▷ ▷ ◇ public p).
 Proof.
 iIntros "#sess %e_p #key !> #p_k".
-iDestruct "sess" as "(_ & _ & [(_ & _ & #l)|(_ & #ok)])".
+iDestruct "sess" as "(_ & _ & [(_ & _ & #l)|(_ & #ok & _)])".
 - iNext. iNext. by iApply ("l" $! p with "[//] key").
 - iDestruct ("ok" with "p_k") as "f". iNext. iNext.
   by iDestruct "f" as "#[]".

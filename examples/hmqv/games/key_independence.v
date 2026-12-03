@@ -4,7 +4,7 @@ From iris.heap_lang Require Import notation proofmode adequacy.
 From iris.heap_lang.lib Require Import assert.
 From cryptis Require Import lib cryptis primitives tactics role adequacy.
 From cryptis.examples Require Import hmqv.
-From cryptis.lib Require Import hmqv.
+From cryptis.examples.hmqv.proofs Require Import key.
 From cryptis.primitives Require Import attacker.
 
 Set Implicit Arguments.
@@ -116,7 +116,7 @@ iIntros "%r [->|(%x_b & -> & #sess & tok & _)]"; wp_pures.
   by iApply "post".
 set si := resp_si (TExp g p_a) X_a p_b x_b.
 iAssert (◇ □ (public (si_key si) → ▷ ▷ □ released si))%I as ">#s_k".
-{ iDestruct "sess" as "(_ & _ & [(_ & _ & #l)|(_ & #ok)])".
+{ iDestruct "sess" as "(_ & _ & [(_ & _ & #l)|(_ & #ok & _)])".
   - iMod ("l" $! p_a with "[//] key_a") as "#p".
     by iDestruct ("s_pa" with "p") as ">[]".
   - by iIntros "!> !>". }
