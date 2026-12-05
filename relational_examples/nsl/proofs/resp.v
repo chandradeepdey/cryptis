@@ -269,58 +269,56 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
   iMod (term_meta_spec_set respN nR with "tok'") as "#meta'"; first solve_ndisj.
   iAssert (resp_nonce nR nR') as "#HnR"; first by iFrame "#".
   (* The third message. *)
-  iAssert (hidden_by_chain_l (Spec.tag (Tag m3N) nR)) with "[]" as "by_tg3".
-  { iApply (hidden_by_chain_secret_l (SubtermPathOne (Htag _ _)) with "[] sec") => //. }
-  iAssert (hidden_by_chain_r (Spec.tag (Tag m3N) nR')) with "[]" as "by_tg3'".
-  { iApply (hidden_by_chain_secret_r (SubtermPathOne (Htag _ _)) with "[] sec'") => //. }
+  iAssert (holds_back_chain_l (Spec.tag (Tag m3N) nR) [] nR) with "[]" as "by_tg3".
+  { iApply (holds_back_chain_secret_l (SubtermPathOne (Htag _ _)) with "[] sec") => //. }
+  iAssert (holds_back_chain_r (Spec.tag (Tag m3N) nR') [] nR') with "[]" as "by_tg3'".
+  { iApply (holds_back_chain_secret_r (SubtermPathOne (Htag _ _)) with "[] sec'") => //. }
   (* The session secret. *)
-  iAssert (hidden_by_chain_l (Spec.of_list [Spec.pkey skI; Spec.pkey skR; x1; nR]))
+  iAssert (holds_back_chain_l (Spec.of_list [Spec.pkey skI; Spec.pkey skR; x1; nR])
+             [TPair (Spec.pkey skR) (TPair x1 (TPair nR (TInt 0)));
+              TPair x1 (TPair nR (TInt 0));
+              TPair nR (TInt 0)] nR)
     with "[tt_p3 tt_p2 tt_p1]" as "by_s".
-  { iApply (hidden_by_chain_secret_l
-              (path:=[TPair (Spec.pkey skR) (TPair x1 (TPair nR (TInt 0)));
-                      TPair x1 (TPair nR (TInt 0));
-                      TPair nR (TInt 0)])
-              with "[tt_p3 tt_p2 tt_p1] sec").
+  { iApply (holds_back_chain_secret_l with "[tt_p3 tt_p2 tt_p1] sec").
     - apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iDestruct (public_token_l_split with "tt_s") as "(tt_s & _ & _)".
+  iDestruct (public_token_l_split with "tt_s") as "(tt_s & holds_s & _)".
+  iMod (not_publicly_linked_deposit_l_intro with "by_s holds_s") as "[by_s _]".
   iMod (public_secret_l (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s tt_s")
     as "#sec_s".
-  iAssert (hidden_by_chain_r (Spec.of_list [Spec.pkey skI'; Spec.pkey skR'; x1'; nR']))
+  iAssert (holds_back_chain_r (Spec.of_list [Spec.pkey skI'; Spec.pkey skR'; x1'; nR'])
+             [TPair (Spec.pkey skR') (TPair x1' (TPair nR' (TInt 0)));
+              TPair x1' (TPair nR' (TInt 0));
+              TPair nR' (TInt 0)] nR')
     with "[tts_p3 tts_p2 tts_p1]" as "by_s'".
-  { iApply (hidden_by_chain_secret_r
-              (path:=[TPair (Spec.pkey skR') (TPair x1' (TPair nR' (TInt 0)));
-                      TPair x1' (TPair nR' (TInt 0));
-                      TPair nR' (TInt 0)])
-              with "[tts_p3 tts_p2 tts_p1] sec'").
+  { iApply (holds_back_chain_secret_r with "[tts_p3 tts_p2 tts_p1] sec'").
     - apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iDestruct (public_token_r_split with "tts_s") as "(tts_s & _ & _)".
+  iDestruct (public_token_r_split with "tts_s") as "(tts_s & holds_s' & _)".
+  iMod (not_publicly_linked_deposit_r_intro with "by_s' holds_s'") as "[by_s' _]".
   iMod (public_secret_r (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s' tts_s")
     as "#sec_s'".
   (* The plaintext of the reply. *)
-  iAssert (hidden_by_chain_l (Spec.tag (Tag m2N) (Spec.of_list [x1; nR; Spec.pkey skR])))
+  iAssert (holds_back_chain_l (Spec.tag (Tag m2N) (Spec.of_list [x1; nR; Spec.pkey skR]))
+             [Spec.of_list [x1; nR; Spec.pkey skR];
+              TPair nR (TPair (Spec.pkey skR) (TInt 0))] nR)
     with "[tt_pl tt_q1]" as "by_tg".
-  { iApply (hidden_by_chain_secret_l
-              (path:=[Spec.of_list [x1; nR; Spec.pkey skR];
-                      TPair nR (TPair (Spec.pkey skR) (TInt 0))])
-              with "[tt_pl tt_q1] sec").
+  { iApply (holds_back_chain_secret_l with "[tt_pl tt_q1] sec").
     - apply: SubtermPathStep; [exact: Htag |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iAssert (hidden_by_chain_r (Spec.tag (Tag m2N) (Spec.of_list [x1'; nR'; Spec.pkey skR'])))
+  iAssert (holds_back_chain_r (Spec.tag (Tag m2N) (Spec.of_list [x1'; nR'; Spec.pkey skR']))
+             [Spec.of_list [x1'; nR'; Spec.pkey skR'];
+              TPair nR' (TPair (Spec.pkey skR') (TInt 0))] nR')
     with "[tts_pl tts_q1]" as "by_tg'".
-  { iApply (hidden_by_chain_secret_r
-              (path:=[Spec.of_list [x1'; nR'; Spec.pkey skR'];
-                      TPair nR' (TPair (Spec.pkey skR') (TInt 0))])
-              with "[tts_pl tts_q1] sec'").
+  { iApply (holds_back_chain_secret_r with "[tts_pl tts_q1] sec'").
     - apply: SubtermPathStep; [exact: Htag |].
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.

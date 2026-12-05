@@ -8,10 +8,10 @@ from [t'] in the right run.
   related parts, or if they are publicly linked and look alike to the
   attacker.
 - [Invariant]: for a hidden term, the invariant holds back the parts on a
-  chain down to a secret term, a nonce, or a linked term, and records that
-  chain when the term enters the states map; a term becomes public only
-  when nothing holds it back.  For a public ciphertext whose payload is
-  hidden, the invariant holds its key back the same way. *)
+  chain down to a secret term, a nonce, or a linked term, together with a
+  record of that chain; a term becomes public only when nothing holds it
+  back.  For a public ciphertext whose payload is hidden, the invariant
+  holds its key back the same way. *)
 
 From iris.algebra Require Import gmap gset.
 From reloc Require Import reloc.
@@ -244,19 +244,13 @@ Definition holds_back_chain_r t' path t'base : iProp :=
   ([∗ list] t1' ∈ path, holds_back_r t' t1') ∗
   (secret_in_r t'base ∨ (⌜is_nonce t'base⌝ ∨ ∃ tbase, linked_in_r tbase t'base) ∗ holds_back_r t' t'base).
 
-Definition hidden_by_chain_l t : iProp :=
-  ⌜is_nonce t⌝ ∨ ∃ path tbase, holds_back_chain_l t path tbase.
-
-Definition hidden_by_chain_r t' : iProp :=
-  ⌜is_nonce t'⌝ ∨ ∃ path t'base, holds_back_chain_r t' path t'base.
-
 Definition not_publicly_linked_deposit_l t : iProp :=
   ⌜is_nonce t⌝ ∨
-  ∃ path tbase, holds_back_chain_l t path tbase ∗ states_meta_via_l t path tbase.
+  ∃ path tbase, holds_back_chain_l t path tbase ∗ holds_meta_l t path tbase.
 
 Definition not_publicly_linked_deposit_r t' : iProp :=
   ⌜is_nonce t'⌝ ∨
-  ∃ path t'base, holds_back_chain_r t' path t'base ∗ states_meta_via_r t' path t'base.
+  ∃ path t'base, holds_back_chain_r t' path t'base ∗ holds_meta_r t' path t'base.
 
 Definition publicly_linked_deposit_l t t' : iProp :=
   match t, t' with
@@ -326,12 +320,6 @@ Definition public_inv states_l states_r : iProp :=
 Definition public_ctx : iProp :=
   inv cryptisN (∃ states_l states_r, public_inv states_l states_r).
 
-#[global] Instance hidden_by_chain_l_timeless t : Timeless (hidden_by_chain_l t).
-Proof. rewrite /hidden_by_chain_l /holds_back_chain_l /holds_back_l. apply _. Qed.
-
-#[global] Instance hidden_by_chain_r_timeless t' : Timeless (hidden_by_chain_r t').
-Proof. rewrite /hidden_by_chain_r /holds_back_chain_r /holds_back_r. apply _. Qed.
-
 #[global] Instance not_publicly_linked_deposit_l_timeless t :
   Timeless (not_publicly_linked_deposit_l t).
 Proof. rewrite /not_publicly_linked_deposit_l /holds_back_chain_l /holds_back_l. apply _. Qed.
@@ -340,30 +328,38 @@ Proof. rewrite /not_publicly_linked_deposit_l /holds_back_chain_l /holds_back_l.
   Timeless (not_publicly_linked_deposit_r t').
 Proof. rewrite /not_publicly_linked_deposit_r /holds_back_chain_r /holds_back_r. apply _. Qed.
 
-Lemma not_publicly_linked_deposit_l_hidden_by_chain_l t :
-  not_publicly_linked_deposit_l t -∗ hidden_by_chain_l t.
-Proof. iIntros "[?|(%path & %tbase & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
-
-Lemma not_publicly_linked_deposit_r_hidden_by_chain_r t' :
-  not_publicly_linked_deposit_r t' -∗ hidden_by_chain_r t'.
-Proof. iIntros "[?|(%path & %t'base & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
-
 Lemma not_publicly_linked_deposit_l_holds_back_chain_l t path tbase :
   ¬ is_nonce t →
-  states_meta_via_l t path tbase -∗ not_publicly_linked_deposit_l t -∗
+  holds_meta_l t path tbase -∗ not_publicly_linked_deposit_l t -∗
   holds_back_chain_l t path tbase.
 Proof.
-iIntros (Ht) "#via [%Hn|(%path1 & %tbase1 & chain & via1)]"; first by case: (Ht Hn).
-by iDestruct (states_meta_via_l_agree with "via via1") as %[-> ->].
+iIntros (Ht) "#meta [%Hn|(%path1 & %tbase1 & chain & meta1)]"; first by case: (Ht Hn).
+by iDestruct (holds_meta_l_agree with "meta meta1") as %[-> ->].
 Qed.
 
 Lemma not_publicly_linked_deposit_r_holds_back_chain_r t' path t'base :
   ¬ is_nonce t' →
-  states_meta_via_r t' path t'base -∗ not_publicly_linked_deposit_r t' -∗
+  holds_meta_r t' path t'base -∗ not_publicly_linked_deposit_r t' -∗
   holds_back_chain_r t' path t'base.
 Proof.
-iIntros (Ht) "#via [%Hn|(%path1 & %t'base1 & chain & via1)]"; first by case: (Ht Hn).
-by iDestruct (states_meta_via_r_agree with "via via1") as %[-> ->].
+iIntros (Ht) "#meta [%Hn|(%path1 & %t'base1 & chain & meta1)]"; first by case: (Ht Hn).
+by iDestruct (holds_meta_r_agree with "meta meta1") as %[-> ->].
+Qed.
+
+Lemma not_publicly_linked_deposit_l_intro t path tbase :
+  holds_back_chain_l t path tbase -∗ holds_token_l t ==∗
+  not_publicly_linked_deposit_l t ∗ holds_meta_l t path tbase.
+Proof.
+iIntros "chain tok". iMod (holds_meta_l_set _ path tbase with "tok") as "#meta".
+iModIntro. iSplitL; last done. iRight. iExists path, tbase. by iFrame.
+Qed.
+
+Lemma not_publicly_linked_deposit_r_intro t' path t'base :
+  holds_back_chain_r t' path t'base -∗ holds_token_r t' ==∗
+  not_publicly_linked_deposit_r t' ∗ holds_meta_r t' path t'base.
+Proof.
+iIntros "chain tok". iMod (holds_meta_r_set _ path t'base with "tok") as "#meta".
+iModIntro. iSplitL; last done. iRight. iExists path, t'base. by iFrame.
 Qed.
 
 #[global] Instance states_l_deposits_timeless states_l :

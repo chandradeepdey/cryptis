@@ -73,6 +73,7 @@ Definition nondet_unsealed_l N p m : iProp :=
     minted n ∗
     holds_back_chain_l p [TPair n m] n ∗
     states_token_l p ∗
+    holds_token_l p ∗
     not_held_back_l p ∗
     states_token_l n ∗
     term_token n (↑termN.@"held" ∖ ↑termN.@"held".@p).
@@ -84,6 +85,7 @@ Definition nondet_unsealed_r N p' m' : iProp :=
     minted_spec n' ∗
     holds_back_chain_r p' [TPair n' m'] n' ∗
     states_token_r p' ∗
+    holds_token_r p' ∗
     not_held_back_r p' ∗
     states_token_r n' ∗
     term_token_spec n' (↑termN.@"held" ∖ ↑termN.@"held".@p').
@@ -101,7 +103,7 @@ Definition nondet_receipt_l sk N p p' m : iProp :=
     ⌜is_nonce n⌝ ∗
     ⌜p = Spec.tag (Tag N) (TPair n m)⌝ ∗
     minted n ∗
-    states_meta_via_l p [TPair n m] n ∗
+    holds_meta_l p [TPair n m] n ∗
     pending_in_l p p' ∗
     not_held_back_l p ∗
     states_token_l n ∗
@@ -113,7 +115,7 @@ Definition nondet_receipt_r sk' N p p' m' : iProp :=
     ⌜is_nonce n'⌝ ∗
     ⌜p' = Spec.tag (Tag N) (TPair n' m')⌝ ∗
     minted_spec n' ∗
-    states_meta_via_r p' [TPair n' m'] n' ∗
+    holds_meta_r p' [TPair n' m'] n' ∗
     pending_in_r p p' ∗
     not_held_back_r p' ∗
     states_token_r n' ∗
@@ -156,9 +158,9 @@ iDestruct "Htt" as "(((tt_n & tt_pl) & tt_tg) & tt_c)".
 iDestruct (term_token_split_l with "tt_n") as "(tt_n & _ & _)"; first solve_not_TSeal.
 iDestruct (term_token_split_l with "tt_pl") as "(tt_pl & _ & _)"; first solve_not_TSeal.
 iDestruct (term_token_split_l with "tt_tg") as "(tt_tg & _ & _)"; first solve_not_TSeal.
-iDestruct (public_token_l_split with "tt_n") as "(st_n & held_n & _)".
-iDestruct (public_token_l_split with "tt_pl") as "(_ & held_pl & _)".
-iDestruct (public_token_l_split with "tt_tg") as "(st_tg & held_tg & _)".
+iDestruct (public_token_l_split with "tt_n") as "(st_n & _ & held_n & _)".
+iDestruct (public_token_l_split with "tt_pl") as "(_ & _ & held_pl & _)".
+iDestruct (public_token_l_split with "tt_tg") as "(st_tg & holds_tg & held_tg & _)".
 case/is_nonceP: (Hn) => a En. subst n.
 set pl := TPair (TNonce a) m. set tg := Spec.tag (Tag N) pl.
 iAssert (holds_back_l tg (TNonce a) ∗
@@ -172,7 +174,7 @@ iAssert (holds_back_l tg pl) with "[held_pl]" as "hold_pl".
 rel_apply_l refines_tuple_l. rel_apply_l refines_aenc'_l.
 iApply ("post" $! tg with "[] [-tt_c] tt_c").
 - iPureIntro. exact: nondet_open_enc.
-- iExists (TNonce a). iFrame "mint_n st_tg held_tg st_n rest_n".
+- iExists (TNonce a). iFrame "mint_n st_tg holds_tg held_tg st_n rest_n".
   iSplitR; first done.
   rewrite /holds_back_chain_l /=. iSplitR.
   + iPureIntro. apply: SubtermPathStep;
@@ -204,9 +206,9 @@ iDestruct "Htts" as "(((tts_n & tts_pl) & tts_tg) & tts_c)".
 iDestruct (term_token_spec_split_r with "tts_n") as "(tts_n & _ & _)"; first solve_not_TSeal.
 iDestruct (term_token_spec_split_r with "tts_pl") as "(tts_pl & _ & _)"; first solve_not_TSeal.
 iDestruct (term_token_spec_split_r with "tts_tg") as "(tts_tg & _ & _)"; first solve_not_TSeal.
-iDestruct (public_token_r_split with "tts_n") as "(st_n' & held_n' & _)".
-iDestruct (public_token_r_split with "tts_pl") as "(_ & held_pl' & _)".
-iDestruct (public_token_r_split with "tts_tg") as "(st_tg' & held_tg' & _)".
+iDestruct (public_token_r_split with "tts_n") as "(st_n' & _ & held_n' & _)".
+iDestruct (public_token_r_split with "tts_pl") as "(_ & _ & held_pl' & _)".
+iDestruct (public_token_r_split with "tts_tg") as "(st_tg' & holds_tg' & held_tg' & _)".
 case/is_nonceP: (Hn') => a' En'. subst n'.
 set pl' := TPair (TNonce a') m'. set tg' := Spec.tag (Tag N) pl'.
 iAssert (holds_back_r tg' (TNonce a') ∗
@@ -221,7 +223,7 @@ iAssert (holds_back_r tg' pl') with "[held_pl']" as "hold_pl'".
 rel_apply_r refines_tuple_r. rel_apply_r refines_aenc'_r.
 iApply ("post" $! tg' with "[] [-tts_c] tts_c").
 - iPureIntro. exact: nondet_open_enc.
-- iExists (TNonce a'). iFrame "mint_n' st_tg' held_tg' st_n' rest_n'".
+- iExists (TNonce a'). iFrame "mint_n' st_tg' holds_tg' held_tg' st_n' rest_n'".
   iSplitR; first done.
   rewrite /holds_back_chain_r /=. iSplitR.
   + iPureIntro. apply: SubtermPathStep;
@@ -248,8 +250,8 @@ Lemma nondet_seal E sk sk' N p p' m m' :
   PUB⟨TSeal (Spec.pkey sk) p, TSeal (Spec.pkey sk') p'⟩.
 Proof.
 iIntros (HE) "#ctx #mint_sk #mint_sk' #link_pk #link_sk #mint_m #mint_m'".
-iIntros "(%n & %Hn & -> & #mint_n & hidden & st_p & held_p & st_n & rest_n)".
-iIntros "(%n' & %Hn' & -> & #mint_n' & hidden' & st_p' & held_p' & st_n' & rest_n')".
+iIntros "(%n & %Hn & -> & #mint_n & chain & st_p & holds_p & held_p & st_n & rest_n)".
+iIntros "(%n' & %Hn' & -> & #mint_n' & chain' & st_p' & holds_p' & held_p' & st_n' & rest_n')".
 iIntros "seal seal' hold_p hold_p'".
 set pl := TPair n m. set tg := Spec.tag (Tag N) pl.
 set pl' := TPair n' m'. set tg' := Spec.tag (Tag N) pl'.
@@ -258,9 +260,10 @@ iAssert (minted_spec (Spec.pkey sk')) as "#mint_pk'"; first by rewrite minted_sp
 iAssert (minted tg) as "#mint_tg"; first by rewrite /tg minted_tag /pl minted_TPair; iSplit.
 iAssert (minted_spec tg') as "#mint_tg'";
   first by rewrite /tg' minted_spec_tag /pl' minted_spec_TPair; iSplit.
-iMod (linked_extend_states_meta_via (E:=E) tg tg' [pl] n [pl'] n' HE
-        with "ctx hidden hidden' st_p st_p'")
-  as "(#link_tg & pend & pend' & #rec & #rec')".
+iMod (not_publicly_linked_deposit_l_intro with "chain holds_p") as "[dep #rec]".
+iMod (not_publicly_linked_deposit_r_intro with "chain' holds_p'") as "[dep' #rec']".
+iMod (linked_extend (E:=E) tg tg' HE with "ctx dep dep' st_p st_p'")
+  as "(#link_tg & pend & pend')".
 iMod (public_seal_held (t:=tg) (t':=tg') (Ek:=↑seal_namespace tg)
         (Ek':=↑seal_namespace tg') (Spec.pkey sk) (Spec.pkey sk') HE ltac:(done) ltac:(done)
         with "ctx [] [hold_p] [hold_p'] seal seal'")

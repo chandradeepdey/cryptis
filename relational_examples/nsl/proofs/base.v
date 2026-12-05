@@ -241,13 +241,13 @@ Definition seal_step sk sk' e (Q : iProp) : iProp :=
     keeps hidden.  The result is a step, to be run with the key's invariant
     open, that relates the two ciphertexts, and the tokens of the
     ciphertexts that mark them as sealed. *)
-Lemma aenc_link E sk sk' (N : namespace) m m' :
+Lemma aenc_link E sk sk' (N : namespace) m m' {path tbase path' t'base} :
   ↑cryptisN ⊆ E →
   hypercryptis_ctx -∗
   honest_key sk sk' -∗
   minted m -∗ minted_spec m' -∗
-  hidden_by_chain_l (Spec.tag (Tag N) m) -∗
-  hidden_by_chain_r (Spec.tag (Tag N) m') -∗
+  holds_back_chain_l (Spec.tag (Tag N) m) path tbase -∗
+  holds_back_chain_r (Spec.tag (Tag N) m') path' t'base -∗
   term_token (Spec.tag (Tag N) m) ⊤ -∗
   term_token_spec (Spec.tag (Tag N) m') ⊤ -∗
   term_token (Spec.enc (Spec.pkey sk) (Tag N) m) ⊤ -∗
@@ -259,13 +259,13 @@ Lemma aenc_link E sk sk' (N : namespace) m m' :
 Proof.
 iIntros (HE) "#Hctx (_ & _ & #mint_sk & #mint_sk' & _ & #elem_pk & _ & _ &
                       #secret_sk & #secret_sk')".
-iIntros "#mint_m #mint_m' hidden hidden' tt_tg tts_tg tt_c tts_c".
+iIntros "#mint_m #mint_m' chain chain' tt_tg tts_tg tt_c tts_c".
 iAssert (minted (Spec.pkey sk)) as "#mint_pk"; first by rewrite minted_pkey.
 iAssert (minted_spec (Spec.pkey sk')) as "#mint_pk'";
   first by rewrite minted_spec_pkey.
 iDestruct (term_token_split_l with "tt_tg") as "(tt_tg & _ & _)"; first solve_not_TSeal.
 iDestruct (term_token_spec_split_r with "tts_tg") as "(tts_tg & _ & _)"; first solve_not_TSeal.
-iMod (public_link HE with "Hctx hidden hidden' tt_tg tts_tg") as "#link_tg".
+iMod (public_link HE with "Hctx chain chain' tt_tg tts_tg") as "#link_tg".
 iAssert (minted (Spec.tag (Tag N) m)) as "#mint_tg"; first by rewrite minted_tag.
 iAssert (minted_spec (Spec.tag (Tag N) m')) as "#mint_tg'"; first by rewrite minted_spec_tag.
 iModIntro. iSplitR "tt_c tts_c"; last first.
@@ -450,8 +450,8 @@ Qed.
 
 (** What the initiator needs to encrypt the responder's nonce. *)
 Definition m3_tokens nR nR' : iProp :=
-  hidden_by_chain_l (Spec.tag (Tag m3N) nR) ∗
-  hidden_by_chain_r (Spec.tag (Tag m3N) nR') ∗
+  holds_back_chain_l (Spec.tag (Tag m3N) nR) [] nR ∗
+  holds_back_chain_r (Spec.tag (Tag m3N) nR') [] nR' ∗
   term_token (Spec.tag (Tag m3N) nR) ⊤ ∗
   term_token_spec (Spec.tag (Tag m3N) nR') ⊤ ∗
   term_token (Spec.enc (Spec.pkey skR) (Tag m3N) nR) ⊤ ∗

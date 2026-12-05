@@ -171,16 +171,16 @@ iAssert (|={⊤}=> ((⌜pkX = Spec.pkey skR⌝ ∗ init_nonce nI nI') ∨
       first solve_not_TSeal.
     have Htg : ∀ t, is_immediate_subterm t (Spec.tag (Tag m1N) t).
     { move=> t0. rewrite [Spec.tag]unlock. exact: SubtermPairR. }
-    iAssert (hidden_by_chain_l (Spec.tag (Tag m1N) (Spec.of_list [nI; Spec.pkey skI])))
+    iAssert (holds_back_chain_l (Spec.tag (Tag m1N) (Spec.of_list [nI; Spec.pkey skI]))
+               [Spec.of_list [nI; Spec.pkey skI]] nI)
       with "[tt_pl]" as "by_tg".
-    { iApply (hidden_by_chain_secret_l
-                (path:=[Spec.of_list [nI; Spec.pkey skI]]) with "[tt_pl] sec").
+    { iApply (holds_back_chain_secret_l with "[tt_pl] sec").
       - apply: SubtermPathStep; [exact: Htg | apply: SubtermPathOne; solve_immediate_subterm].
       - by rewrite /= right_id. }
-    iAssert (hidden_by_chain_r (Spec.tag (Tag m1N) (Spec.of_list [nI'; Spec.pkey skI'])))
+    iAssert (holds_back_chain_r (Spec.tag (Tag m1N) (Spec.of_list [nI'; Spec.pkey skI']))
+               [Spec.of_list [nI'; Spec.pkey skI']] nI')
       with "[tts_pl]" as "by_tg'".
-    { iApply (hidden_by_chain_secret_r
-                (path:=[Spec.of_list [nI'; Spec.pkey skI']]) with "[tts_pl] sec'").
+    { iApply (holds_back_chain_secret_r with "[tts_pl] sec'").
       - apply: SubtermPathStep; [exact: Htg | apply: SubtermPathOne; solve_immediate_subterm].
       - by rewrite /= right_id. }
     iMod (aenc_link (E:=⊤) skR skR' m1N (Spec.of_list [nI; Spec.pkey skI])

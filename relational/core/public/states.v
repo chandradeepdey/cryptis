@@ -75,19 +75,19 @@ Definition states_token_r t' : iProp :=
   term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"states").
 
 Definition states_meta_l t : iProp :=
-  term_meta (home_of_term t).1 ((home_of_term t).2.@"states".@"in") ().
+  term_meta (home_of_term t).1 ((home_of_term t).2.@"states") ().
 Definition states_meta_r t' : iProp :=
-  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"states".@"in") ().
+  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"states") ().
 
-Definition states_via_token_l t : iProp :=
-  term_token (home_of_term t).1 (↑(home_of_term t).2.@"states".@"via").
-Definition states_via_token_r t' : iProp :=
-  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"states".@"via").
+Definition holds_token_l t : iProp :=
+  term_token (home_of_term t).1 (↑(home_of_term t).2.@"holds").
+Definition holds_token_r t' : iProp :=
+  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"holds").
 
-Definition states_meta_via_l t (path : list term) tbase : iProp :=
-  term_meta (home_of_term t).1 ((home_of_term t).2.@"states".@"via") (path, tbase).
-Definition states_meta_via_r t' (path : list term) t'base : iProp :=
-  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"states".@"via") (path, t'base).
+Definition holds_meta_l t (path : list term) tbase : iProp :=
+  term_meta (home_of_term t).1 ((home_of_term t).2.@"holds") (path, tbase).
+Definition holds_meta_r t' (path : list term) t'base : iProp :=
+  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"holds") (path, t'base).
 
 Definition not_held_back_l t : iProp :=
   term_token (home_of_term t).1 (↑(home_of_term t).2.@"held").
@@ -119,65 +119,59 @@ Proof. apply _. Qed.
 #[global] Instance states_meta_r_persistent t' : Persistent (states_meta_r t').
 Proof. apply _. Qed.
 
-#[global] Instance states_meta_via_l_persistent t path tbase :
-  Persistent (states_meta_via_l t path tbase).
+#[global] Instance holds_meta_l_persistent t path tbase :
+  Persistent (holds_meta_l t path tbase).
 Proof. apply _. Qed.
 
-#[global] Instance states_meta_via_r_persistent t' path t'base :
-  Persistent (states_meta_via_r t' path t'base).
+#[global] Instance holds_meta_r_persistent t' path t'base :
+  Persistent (holds_meta_r t' path t'base).
 Proof. apply _. Qed.
 
 Lemma public_token_l_split t :
-  public_token_l t ⊢ states_token_l t ∗ not_held_back_l t ∗ seal_release_l t.
+  public_token_l t ⊢
+  states_token_l t ∗ holds_token_l t ∗ not_held_back_l t ∗ seal_release_l t.
 Proof.
 rewrite /public_token_l (term_token_difference _ (↑(home_of_term t).2.@"states")); last solve_ndisj.
 iIntros "[$ tok]".
+rewrite (term_token_difference _ (↑(home_of_term t).2.@"holds") (_ ∖ _)); last solve_ndisj.
+iDestruct "tok" as "[$ tok]".
 rewrite (term_token_difference _ (↑(home_of_term t).2.@"held") (_ ∖ _)); last solve_ndisj.
 iDestruct "tok" as "[$ tok]". iApply (term_token_drop with "tok"). solve_ndisj.
 Qed.
 
 Lemma public_token_r_split t' :
-  public_token_r t' ⊢ states_token_r t' ∗ not_held_back_r t' ∗ seal_release_r t'.
+  public_token_r t' ⊢
+  states_token_r t' ∗ holds_token_r t' ∗ not_held_back_r t' ∗ seal_release_r t'.
 Proof.
 rewrite /public_token_r (term_token_spec_difference _ (↑(home_of_term t').2.@"states")); last solve_ndisj.
 iIntros "[$ tok]".
+rewrite (term_token_spec_difference _ (↑(home_of_term t').2.@"holds") (_ ∖ _)); last solve_ndisj.
+iDestruct "tok" as "[$ tok]".
 rewrite (term_token_spec_difference _ (↑(home_of_term t').2.@"held") (_ ∖ _)); last solve_ndisj.
 iDestruct "tok" as "[$ tok]". iApply (term_token_spec_drop with "tok"). solve_ndisj.
 Qed.
 
-Lemma states_meta_l_set t : states_token_l t ==∗ states_meta_l t ∗ states_via_token_l t.
-Proof.
-iIntros "tok".
-iMod (term_meta_set' (N:=(home_of_term t).2.@"states".@"in") () with "tok") as "[$ tok]";
-  first solve_ndisj.
-iModIntro. iApply (term_token_drop with "tok"). solve_ndisj.
-Qed.
-
-Lemma states_meta_r_set t' : states_token_r t' ==∗ states_meta_r t' ∗ states_via_token_r t'.
-Proof.
-iIntros "tok".
-iMod (term_meta_spec_set' (N:=(home_of_term t').2.@"states".@"in") () with "tok")
-  as "[$ tok]"; first solve_ndisj.
-iModIntro. iApply (term_token_spec_drop with "tok"). solve_ndisj.
-Qed.
-
-Lemma states_meta_via_l_set t path tbase :
-  states_via_token_l t ==∗ states_meta_via_l t path tbase.
+Lemma states_meta_l_set t : states_token_l t ==∗ states_meta_l t.
 Proof. iIntros "tok". iApply (term_meta_set with "tok"). solve_ndisj. Qed.
 
-Lemma states_meta_via_r_set t' path t'base :
-  states_via_token_r t' ==∗ states_meta_via_r t' path t'base.
+Lemma states_meta_r_set t' : states_token_r t' ==∗ states_meta_r t'.
 Proof. iIntros "tok". iApply (term_meta_spec_set with "tok"). solve_ndisj. Qed.
 
-Lemma states_meta_via_l_agree t path1 tbase1 path2 tbase2 :
-  states_meta_via_l t path1 tbase1 -∗ states_meta_via_l t path2 tbase2 -∗
+Lemma holds_meta_l_set t path tbase : holds_token_l t ==∗ holds_meta_l t path tbase.
+Proof. iIntros "tok". iApply (term_meta_set with "tok"). solve_ndisj. Qed.
+
+Lemma holds_meta_r_set t' path t'base : holds_token_r t' ==∗ holds_meta_r t' path t'base.
+Proof. iIntros "tok". iApply (term_meta_spec_set with "tok"). solve_ndisj. Qed.
+
+Lemma holds_meta_l_agree t path1 tbase1 path2 tbase2 :
+  holds_meta_l t path1 tbase1 -∗ holds_meta_l t path2 tbase2 -∗
   ⌜path1 = path2 ∧ tbase1 = tbase2⌝.
 Proof.
 iIntros "H1 H2". by iDestruct (term_meta_agree with "H1 H2") as %[= -> ->].
 Qed.
 
-Lemma states_meta_via_r_agree t' path1 t'base1 path2 t'base2 :
-  states_meta_via_r t' path1 t'base1 -∗ states_meta_via_r t' path2 t'base2 -∗
+Lemma holds_meta_r_agree t' path1 t'base1 path2 t'base2 :
+  holds_meta_r t' path1 t'base1 -∗ holds_meta_r t' path2 t'base2 -∗
   ⌜path1 = path2 ∧ t'base1 = t'base2⌝.
 Proof.
 iIntros "H1 H2". by iDestruct (term_meta_spec_agree with "H1 H2") as %[= -> ->].
