@@ -85,32 +85,6 @@ End Subterms.
 
 Section Relation.
 
-Definition opaque_l t : iProp :=
-  match t with
-  | TNonce _ => True
-  | THash t1 => secret_in_l t1
-  | TSeal k t1 =>
-    match k with
-    | TKey AEnc s => secret_in_l (TKey ADec s) ∧ secret_in_l t1
-    | TKey SEnc _ => secret_in_l k
-    | _ => False
-    end
-  | _ => False
-  end.
-
-Definition opaque_r t' : iProp :=
-  match t' with
-  | TNonce _ => True
-  | THash t1' => secret_in_r t1'
-  | TSeal k' t1' =>
-    match k' with
-    | TKey AEnc s' => secret_in_r (TKey ADec s') ∧ secret_in_r t1'
-    | TKey SEnc _ => secret_in_r k'
-    | _ => False
-    end
-  | _ => False
-  end.
-
 Definition same_shape (R : term → term → iProp) t t' : iProp :=
   match t, t' with
   | TInt n, TInt n' => ⌜n = n'⌝
@@ -153,6 +127,32 @@ Definition linked_shape (R : term → term → iProp) t t' : iProp :=
   | _, _ => False
   end.
 
+Definition opaque_l t : iProp :=
+  match t with
+  | TNonce _ => True
+  | THash t1 => secret_in_l t1
+  | TSeal k t1 =>
+    match k with
+    | TKey AEnc s => secret_in_l (TKey ADec s) ∧ secret_in_l t1
+    | TKey SEnc _ => secret_in_l k
+    | _ => False
+    end
+  | _ => False
+  end.
+
+Definition opaque_r t' : iProp :=
+  match t' with
+  | TNonce _ => True
+  | THash t1' => secret_in_r t1'
+  | TSeal k' t1' =>
+    match k' with
+    | TKey AEnc s' => secret_in_r (TKey ADec s') ∧ secret_in_r t1'
+    | TKey SEnc _ => secret_in_r k'
+    | _ => False
+    end
+  | _ => False
+  end.
+
 Fixpoint public t t' : iProp :=
   minted t ∧ minted_spec t' ∧
   (same_shape public t t' ∨
@@ -178,6 +178,41 @@ Proof. rewrite /opaque_r. apply _. Qed.
 #[global] Instance public_persistent t t' : Persistent (PUB⟨t, t'⟩).
 Proof. elim/term_ind': t t' => /=; rewrite /same_shape /linked_shape; apply _. Qed.
 
+#[local] Lemma same_shape_timeless R t t' :
+  (∀ tsub, tsize tsub < tsize t → ∀ t'sub, Timeless (R tsub t'sub)) →
+  Timeless (same_shape R t t').
+Proof.
+move=> IH.
+have {}IH tsub t'sub : is_immediate_subterm tsub t → Timeless (R tsub t'sub).
+  by move=> /is_immediate_subterm_lt ?; exact: IH.
+rewrite /same_shape.
+case: t IH => [n|t1 t2|a|kt t1|k t1|t1|pt wf nf] IH; try apply _.
+- have ? := IH t1 _ (SubtermPairL _ _).
+  have ? := IH t2 _ (SubtermPairR _ _).
+  apply _.
+- have ? := IH t1 _ (SubtermKey _ _).
+  apply _.
+- have ? := IH k _ (SubtermSealKey _ _).
+  have ? := IH t1 _ (SubtermSealBody _ _).
+  apply _.
+- have ? := IH t1 _ (SubtermHash _).
+  apply _.
+Qed.
+
+#[local] Lemma linked_shape_timeless R t t' :
+  (∀ tsub, tsize tsub < tsize t → ∀ t'sub, Timeless (R tsub t'sub)) →
+  Timeless (linked_shape R t t').
+Proof.
+rewrite /linked_shape.
+case: t => [n|t1 t2|a|kt t1|k t1|t1|pt wf nf] IH; try apply _.
+have ? t'sub : Timeless (R t1 t'sub).
+  by apply: IH; rewrite (tsize_eq (TSeal _ _)); lia.
+case: k IH => [n|k1 k2|a|kt k1|k k1|k1|pt wf nf] IH; try apply _.
+have ? t'sub : Timeless (R k1 t'sub).
+  by apply: IH; rewrite (tsize_eq (TSeal _ _)) (tsize_eq (TKey _ _)); lia.
+apply _.
+Qed.
+
 #[global] Instance opaque_l_timeless t : Timeless (opaque_l t).
 Proof. rewrite /opaque_l. apply _. Qed.
 
@@ -187,27 +222,9 @@ Proof. rewrite /opaque_r. apply _. Qed.
 #[global] Instance public_timeless t t' : Timeless (PUB⟨t, t'⟩).
 Proof.
 elim/term_lt_ind: t t' => t IH t'.
-case: t IH => [n|a b|a|kt s|k b|s|pt wf nf] IH /=; rewrite /same_shape /linked_shape;
-  try apply _.
-- have ? : ∀ t'', Timeless (PUB⟨a, t''⟩)
-    by apply: IH; rewrite (tsize_eq (TPair _ _)); lia.
-  have ? : ∀ t'', Timeless (PUB⟨b, t''⟩)
-    by apply: IH; rewrite (tsize_eq (TPair _ _)); lia.
-  apply _.
-- have ? : ∀ t'', Timeless (PUB⟨s, t''⟩)
-    by apply: IH; rewrite (tsize_eq (TKey _ _)); lia.
-  apply _.
-- have Hk : ∀ t'', Timeless (PUB⟨k, t''⟩)
-    by apply: IH; rewrite (tsize_eq (TSeal _ _)); lia.
-  have Hb : ∀ t'', Timeless (PUB⟨b, t''⟩)
-    by apply: IH; rewrite (tsize_eq (TSeal _ _)); lia.
-  case: k IH Hk => [n|a b'|a|kt s|k b'|s|pt wf nf] IH Hk; try apply _.
-  have ? : ∀ t'', Timeless (PUB⟨s, t''⟩).
-  { apply: IH. rewrite (tsize_eq (TSeal _ _)) (tsize_eq (TKey _ _)). lia. }
-  apply _.
-- have ? : ∀ t'', Timeless (PUB⟨s, t''⟩)
-    by apply: IH; rewrite (tsize_eq (THash _)); lia.
-  apply _.
+have := same_shape_timeless t' IH.
+have := linked_shape_timeless t' IH.
+by case: t {IH} => * /=; apply _.
 Qed.
 
 End Relation.
