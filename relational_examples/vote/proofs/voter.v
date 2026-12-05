@@ -40,7 +40,7 @@ iAssert (minted_spec (Spec.pkey skT')) as "#mint_pkT'"; first by rewrite minted_
 rewrite /ballot. rel_pures.
 rel_apply (refines_nondet_aenc skT skT' (voteN.@"vote")
   with "Hctx mint_T mint_T' elem_pkT [] mint_v mint_v'").
-{ by iApply secret_in_linked. }
+{ by iApply secret_in_l_secret_in_r_linked. }
 iIntros (p p') "%Ho %Ho' tc tc' upd".
 (* The urn records the ballot, which relates the ciphertexts. *)
 iMod (urn_inv_seal (E:=⊤) skT skT' p p'

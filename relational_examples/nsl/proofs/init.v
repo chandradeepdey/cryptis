@@ -1,5 +1,5 @@
-(** The initiator.  When its peer is R, its nonce is secret and protects the
-    plaintext of the first message.  The only reply it then accepts is R's
+(** The initiator.  When its peer is R, its nonce is secret and keeps the
+    plaintext of the first message hidden.  The only reply it then accepts is R's
     honest one, which fixes the session secret and holds what I needs to send
     the third message. *)
 
@@ -165,21 +165,21 @@ iAssert (|={⊤}=> ((⌜pkX = Spec.pkey skR⌝ ∗ init_nonce nI nI') ∨
     iDestruct "tok" as "[claim3 tok]".
     iMod (term_meta_set initN nI' with "tok") as "#meta"; first solve_ndisj.
     iMod (term_meta_spec_set initN nI with "tok'") as "#meta'"; first solve_ndisj.
-    iDestruct (term_token_public_token_l with "tt_pl") as "(tt_pl & _ & _)";
+    iDestruct (term_token_split_l with "tt_pl") as "(tt_pl & _ & _)";
       first solve_not_TSeal.
-    iDestruct (term_token_public_token_r with "tts_pl") as "(tts_pl & _ & _)";
+    iDestruct (term_token_spec_split_r with "tts_pl") as "(tts_pl & _ & _)";
       first solve_not_TSeal.
     have Htg : ∀ t, is_immediate_subterm t (Spec.tag (Tag m1N) t).
     { move=> t0. rewrite [Spec.tag]unlock. exact: SubtermPairR. }
-    iAssert (protected_deposit_l (Spec.tag (Tag m1N) (Spec.of_list [nI; Spec.pkey skI])))
+    iAssert (hidden_by_chain_l (Spec.tag (Tag m1N) (Spec.of_list [nI; Spec.pkey skI])))
       with "[tt_pl]" as "by_tg".
-    { iApply (protected_deposit_secret_l
+    { iApply (hidden_by_chain_secret_l
                 (path:=[Spec.of_list [nI; Spec.pkey skI]]) with "[tt_pl] sec").
       - apply: SubtermPathStep; [exact: Htg | apply: SubtermPathOne; solve_immediate_subterm].
       - by rewrite /= right_id. }
-    iAssert (protected_deposit_r (Spec.tag (Tag m1N) (Spec.of_list [nI'; Spec.pkey skI'])))
+    iAssert (hidden_by_chain_r (Spec.tag (Tag m1N) (Spec.of_list [nI'; Spec.pkey skI'])))
       with "[tts_pl]" as "by_tg'".
-    { iApply (protected_deposit_secret_r
+    { iApply (hidden_by_chain_secret_r
                 (path:=[Spec.of_list [nI'; Spec.pkey skI']]) with "[tts_pl] sec'").
       - apply: SubtermPathStep; [exact: Htg | apply: SubtermPathOne; solve_immediate_subterm].
       - by rewrite /= right_id. }
@@ -193,9 +193,9 @@ iAssert (|={⊤}=> ((⌜pkX = Spec.pkey skR⌝ ∗ init_nonce nI nI') ∨
     { iLeft. iExists nI, nI'. iSplit; first done. by iFrame "#". }
     iModIntro. iFrame "Hc1". iSplitR; last by iIntros "_".
     iLeft. iSplit; first done. by iFrame "#".
-  - iDestruct (term_token_public_token_l with "tt_n") as "(tt_n & _ & _)";
+  - iDestruct (term_token_split_l with "tt_n") as "(tt_n & _ & _)";
       first solve_not_TSeal.
-    iDestruct (term_token_public_token_r with "tts_n") as "(tts_n & _ & _)";
+    iDestruct (term_token_spec_split_r with "tts_n") as "(tts_n & _ & _)";
       first solve_not_TSeal.
     iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
             with "Hctx [] [] [] tt_n tts_n")

@@ -91,9 +91,9 @@ Proof.
 iIntros "#Hctx #Hinv tok" (s s') "(tt_k & tts_k) #sec #sec'".
 iPoseProof (term_token_minted with "tt_k") as "#mk".
 iPoseProof (term_token_spec_minted_spec with "tts_k") as "#mk'".
-iDestruct (term_token_public_token_l with "tt_k") as "(tt_k & ns & _)";
+iDestruct (term_token_split_l with "tt_k") as "(tt_k & ns & _)";
   first (rewrite /sess_key; solve_not_TSeal).
-iDestruct (term_token_public_token_r with "tts_k") as "(tts_k & ns' & _)";
+iDestruct (term_token_spec_split_r with "tts_k") as "(tts_k & ns' & _)";
   first (rewrite /sess_key; solve_not_TSeal).
 iMod (public_secret_step_l (E:=⊤) (t:=s) (tsup:=sess_key s)
         ltac:(rewrite /sess_key [term_of_senc_key]unlock; constructor) ltac:(solve_ndisj)

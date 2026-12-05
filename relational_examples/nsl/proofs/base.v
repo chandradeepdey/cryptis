@@ -238,7 +238,7 @@ Definition seal_step sk sk' e (Q : iProp) : iProp :=
     publicly_linked (TSeal (Spec.pkey sk) e.1) (TSeal (Spec.pkey sk') e.2) ∗ Q.
 
 (** Encrypting under an honest key a plaintext that one of its subterms
-    protects.  The result is a step, to be run with the key's invariant
+    keeps hidden.  The result is a step, to be run with the key's invariant
     open, that relates the two ciphertexts, and the tokens of the
     ciphertexts that mark them as sealed. *)
 Lemma aenc_link E sk sk' (N : namespace) m m' :
@@ -246,8 +246,8 @@ Lemma aenc_link E sk sk' (N : namespace) m m' :
   hypercryptis_ctx -∗
   honest_key sk sk' -∗
   minted m -∗ minted_spec m' -∗
-  protected_deposit_l (Spec.tag (Tag N) m) -∗
-  protected_deposit_r (Spec.tag (Tag N) m') -∗
+  hidden_by_chain_l (Spec.tag (Tag N) m) -∗
+  hidden_by_chain_r (Spec.tag (Tag N) m') -∗
   term_token (Spec.tag (Tag N) m) ⊤ -∗
   term_token_spec (Spec.tag (Tag N) m') ⊤ -∗
   term_token (Spec.enc (Spec.pkey sk) (Tag N) m) ⊤ -∗
@@ -259,13 +259,13 @@ Lemma aenc_link E sk sk' (N : namespace) m m' :
 Proof.
 iIntros (HE) "#Hctx (_ & _ & #mint_sk & #mint_sk' & _ & #elem_pk & _ & _ &
                       #secret_sk & #secret_sk')".
-iIntros "#mint_m #mint_m' protby protby' tt_tg tts_tg tt_c tts_c".
+iIntros "#mint_m #mint_m' hidden hidden' tt_tg tts_tg tt_c tts_c".
 iAssert (minted (Spec.pkey sk)) as "#mint_pk"; first by rewrite minted_pkey.
 iAssert (minted_spec (Spec.pkey sk')) as "#mint_pk'";
   first by rewrite minted_spec_pkey.
-iDestruct (term_token_public_token_l with "tt_tg") as "(tt_tg & _ & _)"; first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "tts_tg") as "(tts_tg & _ & _)"; first solve_not_TSeal.
-iMod (public_link HE with "Hctx protby protby' tt_tg tts_tg") as "#link_tg".
+iDestruct (term_token_split_l with "tt_tg") as "(tt_tg & _ & _)"; first solve_not_TSeal.
+iDestruct (term_token_spec_split_r with "tts_tg") as "(tts_tg & _ & _)"; first solve_not_TSeal.
+iMod (public_link HE with "Hctx hidden hidden' tt_tg tts_tg") as "#link_tg".
 iAssert (minted (Spec.tag (Tag N) m)) as "#mint_tg"; first by rewrite minted_tag.
 iAssert (minted_spec (Spec.tag (Tag N) m')) as "#mint_tg'"; first by rewrite minted_spec_tag.
 iModIntro. iSplitR "tt_c tts_c"; last first.
@@ -364,23 +364,23 @@ iMod (public_secret_nonce_l (E:=⊤) Hnonce ltac:(solve_ndisj) with "Hctx token_
   as "[#secret_s token_s]".
 iMod (public_secret_nonce_r (E:=⊤) Hnonce' ltac:(solve_ndisj) with "Hctx token_s'")
   as "[#secret_s' _]".
-iDestruct (term_token_public_token_l with "token_sk") as "(token_sk & _ & _)";
+iDestruct (term_token_split_l with "token_sk") as "(token_sk & _ & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_sk'") as "(token_sk' & _ & _)";
+iDestruct (term_token_spec_split_r with "token_sk'") as "(token_sk' & _ & _)";
   first solve_not_TSeal.
 iMod (public_secret_step_l (E:=⊤) (is_immediate_subterm_aenc_key sk) ltac:(solve_ndisj)
         with "Hctx secret_s token_sk") as "#secret_sk".
 iMod (public_secret_step_r (E:=⊤) (is_immediate_subterm_aenc_key sk') ltac:(solve_ndisj)
         with "Hctx secret_s' token_sk'") as "#secret_sk'".
-iDestruct (term_token_public_token_l with "token_pk") as "(token_pk & seals & _)";
+iDestruct (term_token_split_l with "token_pk") as "(token_pk & seals & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_pk'") as "(token_pk' & seals' & _)";
+iDestruct (term_token_spec_split_r with "token_pk'") as "(token_pk' & seals' & _)";
   first solve_not_TSeal.
 iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
         with "Hctx [] [] [] token_pk token_pk'") as "[#elem_pk #pub_pk]".
 { iIntros "!> #elem". rewrite public_aenc_key. iRight.
   do 3 (iSplit; first done).
-  by iApply secret_in_linked. }
+  by iApply secret_in_l_secret_in_r_linked. }
 { by rewrite [term_of_aenc_key]unlock. }
 { by rewrite [term_of_aenc_key]unlock. }
 iApply ("post" with "[] seals seals' token_s").
@@ -450,8 +450,8 @@ Qed.
 
 (** What the initiator needs to encrypt the responder's nonce. *)
 Definition m3_tokens nR nR' : iProp :=
-  protected_deposit_l (Spec.tag (Tag m3N) nR) ∗
-  protected_deposit_r (Spec.tag (Tag m3N) nR') ∗
+  hidden_by_chain_l (Spec.tag (Tag m3N) nR) ∗
+  hidden_by_chain_r (Spec.tag (Tag m3N) nR') ∗
   term_token (Spec.tag (Tag m3N) nR) ⊤ ∗
   term_token_spec (Spec.tag (Tag m3N) nR') ⊤ ∗
   term_token (Spec.enc (Spec.pkey skR) (Tag m3N) nR) ⊤ ∗

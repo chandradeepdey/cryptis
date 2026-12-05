@@ -2,7 +2,7 @@
   the tokens of fresh terms.  The right hand side lemmas are the same, on
   the specification side.
 
-  - [protected_deposit_secret_l] and [protected_deposit_nonce_l] build what
+  - [hidden_by_chain_secret_l] and [hidden_by_chain_nonce_l] build what
     keeps a term hidden, from the tokens of the parts on a chain down to a
     secret term or a nonce.
   - [public_secret_nonce_l] makes a nonce secret, and [public_secret_step_l]
@@ -25,78 +25,78 @@ Section Updates.
 
 Context `{!relocG Σ, !publicGS Σ}.
 
-Implicit Types (t tsub tsup troot t'sub t'sup t'root : term) (E : coPset).
+Implicit Types (t tsub tsup tbase t'sub t'sup t'base : term) (E : coPset).
 
-#[local] Lemma public_token_l_holds_subterm t tsub :
-  public_token_l tsub -∗ holds_subterm_l t tsub.
+#[local] Lemma public_token_l_holds_back_l t tsub :
+  public_token_l tsub -∗ holds_back_l t tsub.
 Proof.
-iIntros "tok". iDestruct (public_token_l_split with "tok") as "(_ & prots & _)".
-rewrite /prots_token_l /holds_subterm_l.
-rewrite (term_token_difference _ (↑(home_of_term tsub).2.@"prots".@t));
+iIntros "tok". iDestruct (public_token_l_split with "tok") as "(_ & held & _)".
+rewrite /not_held_back_l /holds_back_l.
+rewrite (term_token_difference _ (↑(home_of_term tsub).2.@"held".@t));
   last solve_ndisj.
-by iDestruct "prots" as "[$ _]".
+by iDestruct "held" as "[$ _]".
 Qed.
 
-#[local] Lemma public_token_r_holds_subterm t' t'sub :
-  public_token_r t'sub -∗ holds_subterm_r t' t'sub.
+#[local] Lemma public_token_r_holds_back_r t' t'sub :
+  public_token_r t'sub -∗ holds_back_r t' t'sub.
 Proof.
-iIntros "tok". iDestruct (public_token_r_split with "tok") as "(_ & prots & _)".
-rewrite /prots_token_r /holds_subterm_r.
-rewrite (term_token_spec_difference _ (↑(home_of_term t'sub).2.@"prots".@t'));
+iIntros "tok". iDestruct (public_token_r_split with "tok") as "(_ & held & _)".
+rewrite /not_held_back_r /holds_back_r.
+rewrite (term_token_spec_difference _ (↑(home_of_term t'sub).2.@"held".@t'));
   last solve_ndisj.
-by iDestruct "prots" as "[$ _]".
+by iDestruct "held" as "[$ _]".
 Qed.
 
-Lemma protected_deposit_secret_l t path troot :
-  subterm_path t path troot →
+Lemma hidden_by_chain_secret_l t path tbase :
+  subterm_path t path tbase →
   ([∗ list] t1 ∈ path, public_token_l t1) -∗
-  secret_in_l troot -∗
-  protected_deposit_l t.
+  secret_in_l tbase -∗
+  hidden_by_chain_l t.
 Proof.
-iIntros (Hpath) "Htoks #Hsec". iRight. iExists path, troot.
+iIntros (Hpath) "Htoks #Hsec". iRight. iExists path, tbase.
 iSplit; first done. iSplitL "Htoks"; last by iLeft.
 iApply (big_sepL_impl with "Htoks").
-iIntros "!>" (? t1 _) "tok". by iApply public_token_l_holds_subterm.
+iIntros "!>" (? t1 _) "tok". by iApply public_token_l_holds_back_l.
 Qed.
 
-Lemma protected_deposit_secret_r t' path t'root :
-  subterm_path t' path t'root →
+Lemma hidden_by_chain_secret_r t' path t'base :
+  subterm_path t' path t'base →
   ([∗ list] t1' ∈ path, public_token_r t1') -∗
-  secret_in_r t'root -∗
-  protected_deposit_r t'.
+  secret_in_r t'base -∗
+  hidden_by_chain_r t'.
 Proof.
-iIntros (Hpath) "Htoks #Hsec". iRight. iExists path, t'root.
+iIntros (Hpath) "Htoks #Hsec". iRight. iExists path, t'base.
 iSplit; first done. iSplitL "Htoks"; last by iLeft.
 iApply (big_sepL_impl with "Htoks").
-iIntros "!>" (? t1' _) "tok". by iApply public_token_r_holds_subterm.
+iIntros "!>" (? t1' _) "tok". by iApply public_token_r_holds_back_r.
 Qed.
 
-Lemma protected_deposit_nonce_l t path troot :
-  is_nonce troot →
-  subterm_path t path troot →
+Lemma hidden_by_chain_nonce_l t path tbase :
+  is_nonce tbase →
+  subterm_path t path tbase →
   ([∗ list] t1 ∈ path, public_token_l t1) -∗
-  public_token_l troot -∗
-  protected_deposit_l t.
+  public_token_l tbase -∗
+  hidden_by_chain_l t.
 Proof.
-iIntros (Hn Hpath) "Htoks Hroot". iRight. iExists path, troot.
+iIntros (Hn Hpath) "Htoks Hbase". iRight. iExists path, tbase.
 iSplit; first done. iSplitL "Htoks".
 - iApply (big_sepL_impl with "Htoks").
-  iIntros "!>" (? t1 _) "tok". by iApply public_token_l_holds_subterm.
-- iRight. iSplitR; first by iLeft. by iApply public_token_l_holds_subterm.
+  iIntros "!>" (? t1 _) "tok". by iApply public_token_l_holds_back_l.
+- iRight. iSplitR; first by iLeft. by iApply public_token_l_holds_back_l.
 Qed.
 
-Lemma protected_deposit_nonce_r t' path t'root :
-  is_nonce t'root →
-  subterm_path t' path t'root →
+Lemma hidden_by_chain_nonce_r t' path t'base :
+  is_nonce t'base →
+  subterm_path t' path t'base →
   ([∗ list] t1' ∈ path, public_token_r t1') -∗
-  public_token_r t'root -∗
-  protected_deposit_r t'.
+  public_token_r t'base -∗
+  hidden_by_chain_r t'.
 Proof.
-iIntros (Hn Hpath) "Htoks Hroot". iRight. iExists path, t'root.
+iIntros (Hn Hpath) "Htoks Hbase". iRight. iExists path, t'base.
 iSplit; first done. iSplitL "Htoks".
 - iApply (big_sepL_impl with "Htoks").
-  iIntros "!>" (? t1' _) "tok". by iApply public_token_r_holds_subterm.
-- iRight. iSplitR; first by iLeft. by iApply public_token_r_holds_subterm.
+  iIntros "!>" (? t1' _) "tok". by iApply public_token_r_holds_back_r.
+- iRight. iSplitR; first by iLeft. by iApply public_token_r_holds_back_r.
 Qed.
 
 Lemma public_secret_nonce_l E t :
@@ -107,7 +107,7 @@ Lemma public_secret_nonce_l E t :
   secret_in_l t ∗ term_token t (⊤ ∖ ↑hypercryptisN).
 Proof.
 iIntros (Ht HE) "#ctx tok".
-iDestruct (term_token_public_token_l with "tok") as "(tok & _ & _ & $)";
+iDestruct (term_token_split_l with "tok") as "(tok & _ & _ & $)";
   first by move: Ht => /is_nonceP [? ->].
 iDestruct (public_token_l_split with "tok") as "(states & _ & _)".
 iApply (public_secret_l _ HE with "ctx [] states"). by iLeft.
@@ -121,7 +121,7 @@ Lemma public_secret_nonce_r E t' :
   secret_in_r t' ∗ term_token_spec t' (⊤ ∖ ↑hypercryptisN).
 Proof.
 iIntros (Ht HE) "#ctx tok".
-iDestruct (term_token_public_token_r with "tok") as "(tok & _ & _ & $)";
+iDestruct (term_token_spec_split_r with "tok") as "(tok & _ & _ & $)";
   first by move: Ht => /is_nonceP [? ->].
 iDestruct (public_token_r_split with "tok") as "(states & _ & _)".
 iApply (public_secret_r _ HE with "ctx [] states"). by iLeft.
@@ -138,7 +138,7 @@ Proof.
 iIntros (Hsup HE) "#ctx #sec tok".
 iDestruct (public_token_l_split with "tok") as "(states & _ & _)".
 iApply (public_secret_l _ HE with "ctx [] states").
-iApply (protected_deposit_secret_l (SubtermPathOne Hsup) with "[] sec") => //.
+iApply (hidden_by_chain_secret_l (SubtermPathOne Hsup) with "[] sec") => //.
 Qed.
 
 Lemma public_secret_step_r E t' t'sup :
@@ -152,38 +152,38 @@ Proof.
 iIntros (Hsup HE) "#ctx #sec tok".
 iDestruct (public_token_r_split with "tok") as "(states & _ & _)".
 iApply (public_secret_r _ HE with "ctx [] states").
-iApply (protected_deposit_secret_r (SubtermPathOne Hsup) with "[] sec") => //.
+iApply (hidden_by_chain_secret_r (SubtermPathOne Hsup) with "[] sec") => //.
 Qed.
 
 Lemma public_link E {t t'} :
   ↑cryptisN ⊆ E →
   hypercryptis_ctx -∗
-  protected_deposit_l t -∗
-  protected_deposit_r t' -∗
+  hidden_by_chain_l t -∗
+  hidden_by_chain_r t' -∗
   public_token_l t -∗
   public_token_r t' ={E}=∗
   linked t t'.
 Proof.
-iIntros (HE) "#ctx prot prot' tok tok'".
+iIntros (HE) "#ctx hidden hidden' tok tok'".
 iDestruct (public_token_l_split with "tok") as "[states _]".
 iDestruct (public_token_r_split with "tok'") as "[states' _]".
-by iMod (linked_extend t t' HE with "ctx prot prot' states states'") as "($ & _ & _)".
+by iMod (linked_extend t t' HE with "ctx hidden hidden' states states'") as "($ & _ & _)".
 Qed.
 
 Lemma public_publish E {t t'} :
   ↑cryptisN ⊆ E →
   hypercryptis_ctx -∗
   □ (publicly_linked t t' -∗ PUB⟨t, t'⟩) -∗
-  public_deposit_l t t' -∗
-  public_deposit_r t t' -∗
+  publicly_linked_deposit_l t t' -∗
+  publicly_linked_deposit_r t t' -∗
   public_token_l t -∗
   public_token_r t' ={E}=∗
   publicly_linked t t' ∗ PUB⟨t, t'⟩.
 Proof.
 iIntros (HE) "#ctx #wand pl pr tok tok'".
-iDestruct (public_token_l_split with "tok") as "(states & prots & _)".
-iDestruct (public_token_r_split with "tok'") as "(states' & prots' & _)".
-iMod (public_extend t t' HE with "ctx wand pl pr prots prots' states states'") as "#link".
+iDestruct (public_token_l_split with "tok") as "(states & held & _)".
+iDestruct (public_token_r_split with "tok'") as "(states' & held' & _)".
+iMod (public_extend t t' HE with "ctx wand pl pr held held' states states'") as "#link".
 iModIntro. iSplit => //. by iApply "wand".
 Qed.
 
@@ -194,8 +194,8 @@ Lemma public_seal E k k' t t' Ek Ek' :
   hypercryptis_ctx -∗
   □ (publicly_linked (TSeal k t) (TSeal k' t') -∗ PUB⟨TSeal k t, TSeal k' t'⟩) -∗
   (seal_release_l (TSeal k t) -∗ seal_release_r (TSeal k' t') -∗
-   public_deposit_l (TSeal k t) (TSeal k' t') ∗
-   public_deposit_r (TSeal k t) (TSeal k' t')) -∗
+   publicly_linked_deposit_l (TSeal k t) (TSeal k' t') ∗
+   publicly_linked_deposit_r (TSeal k t) (TSeal k' t')) -∗
   never_sealed_under_l k Ek -∗
   never_sealed_under_r k' Ek' ={E}=∗
   publicly_linked (TSeal k t) (TSeal k' t') ∗
@@ -203,13 +203,13 @@ Lemma public_seal E k k' t t' Ek Ek' :
   never_sealed_under_l k (Ek ∖ ↑seal_namespace t) ∗
   never_sealed_under_r k' (Ek' ∖ ↑seal_namespace t').
 Proof.
-iIntros (HE sub sub') "#ctx #wand prot ns ns'".
-rewrite (never_sealed_under_public_token_l k sub) (never_sealed_under_public_token_r k' sub').
+iIntros (HE sub sub') "#ctx #wand hidden ns ns'".
+rewrite (never_sealed_under_l_split k sub) (never_sealed_under_r_split k' sub').
 iDestruct "ns" as "[tok $]". iDestruct "ns'" as "[tok' $]".
-iDestruct (public_token_l_split with "tok") as "(states & prots & rel)".
-iDestruct (public_token_r_split with "tok'") as "(states' & prots' & rel')".
-iDestruct ("prot" with "rel rel'") as "[pl pr]".
-iMod (public_extend _ _ HE with "ctx wand pl pr prots prots' states states'") as "#link".
+iDestruct (public_token_l_split with "tok") as "(states & held & rel)".
+iDestruct (public_token_r_split with "tok'") as "(states' & held' & rel')".
+iDestruct ("hidden" with "rel rel'") as "[pl pr]".
+iMod (public_extend _ _ HE with "ctx wand pl pr held held' states states'") as "#link".
 iModIntro. iSplit => //. by iApply "wand".
 Qed.
 
@@ -219,8 +219,8 @@ Lemma public_seal_held E k k' t t' Ek Ek' :
   ↑seal_namespace t' ⊆ Ek' →
   hypercryptis_ctx -∗
   □ (publicly_linked (TSeal k t) (TSeal k' t') -∗ PUB⟨TSeal k t, TSeal k' t'⟩) -∗
-  public_deposit_l (TSeal k t) (TSeal k' t') -∗
-  public_deposit_r (TSeal k t) (TSeal k' t') -∗
+  publicly_linked_deposit_l (TSeal k t) (TSeal k' t') -∗
+  publicly_linked_deposit_r (TSeal k t) (TSeal k' t') -∗
   never_sealed_under_l k Ek -∗
   never_sealed_under_r k' Ek' ={E}=∗
   publicly_linked (TSeal k t) (TSeal k' t') ∗
@@ -230,11 +230,11 @@ Lemma public_seal_held E k k' t t' Ek Ek' :
   seal_release_l (TSeal k t) ∗ seal_release_r (TSeal k' t').
 Proof.
 iIntros (HE sub sub') "#ctx #wand pl pr ns ns'".
-rewrite (never_sealed_under_public_token_l k sub) (never_sealed_under_public_token_r k' sub').
+rewrite (never_sealed_under_l_split k sub) (never_sealed_under_r_split k' sub').
 iDestruct "ns" as "[tok $]". iDestruct "ns'" as "[tok' $]".
-iDestruct (public_token_l_split with "tok") as "(states & prots & $)".
-iDestruct (public_token_r_split with "tok'") as "(states' & prots' & $)".
-iMod (public_extend _ _ HE with "ctx wand pl pr prots prots' states states'") as "#link".
+iDestruct (public_token_l_split with "tok") as "(states & held & $)".
+iDestruct (public_token_r_split with "tok'") as "(states' & held' & $)".
+iMod (public_extend _ _ HE with "ctx wand pl pr held held' states states'") as "#link".
 iModIntro. iSplit => //. by iApply "wand".
 Qed.
 

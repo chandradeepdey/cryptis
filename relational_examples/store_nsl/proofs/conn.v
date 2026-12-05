@@ -244,7 +244,7 @@ iMod (public_seal_senc k k' (N:=connN) (t:=Spec.of_list [TInt rl; TInt n; t])
         with "Hctx mk mk' [] [] [] [] ns ns'") as "(#Hpub & #Hsu & ns & ns')".
 { minted_simpl. rewrite !minted_TInt. by iFrame "#". }
 { minted_simpl. rewrite !minted_spec_TInt. by iFrame "#". }
-{ by iApply secret_in_linked. }
+{ by iApply secret_in_l_secret_in_r_linked. }
 { iRight. by iSplit. }
 iMod (ghost_var_update_halves (log_of rl L0 L1 ++ [(t, t')]) with "logi log") as "[logi log]".
 iDestruct ("back" with "logi") as "[log0 log1]".

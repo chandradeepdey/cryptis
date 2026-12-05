@@ -22,7 +22,7 @@ Context `{!relocG Σ, !publicGS Σ}.
 Abbreviation iProp := (iProp Σ).
 Abbreviation iPropO := (iPropO Σ).
 
-Implicit Types t tsub tsup troot tprot t'sub t'sup t'root t'prot : term.
+Implicit Types t tsub tsup tbase t'sub t'sup t'base : term.
 Implicit Types st : state.
 Implicit Types states_l states_r : gmap term state.
 Implicit Types P : term -> term -> iProp.
@@ -255,7 +255,7 @@ rewrite /= minted_THash minted_spec_THash. iSplit.
   + by iLeft.
   + iRight. by iFrame "#".
   + iRight. do 3 (iSplit; first done).
-    by iApply secret_in_linked.
+    by iApply secret_in_l_secret_in_r_linked.
 - iIntros "#[H|(? & ? & ? & ?)]".
   + iPoseProof (public_minted with "H") as "[? ?]".
     do 2 (iSplit; first done). by iLeft.

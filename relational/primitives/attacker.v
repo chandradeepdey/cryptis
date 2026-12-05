@@ -192,9 +192,9 @@ iIntros (n) "%Hn #mint_n Htt". rewrite big_sepS_singleton.
 rel_apply_r (refines_mk_nonce_r _ _ (λ n, {[n]}) with "[//]").
 { iIntros "%t". rewrite big_sepS_singleton. iModIntro. by iSplit; iIntros "?". }
 iIntros (n') "%Hn' #mint_spec_n' Htts". rewrite big_sepS_singleton.
-iDestruct (term_token_public_token_l with "Htt") as "(Htt & _ & _)";
+iDestruct (term_token_split_l with "Htt") as "(Htt & _ & _)";
   first by move: Hn => /is_nonceP [? ->].
-iDestruct (term_token_public_token_r with "Htts") as "(Htts & _ & _)";
+iDestruct (term_token_spec_split_r with "Htts") as "(Htts & _ & _)";
   first by move: Hn' => /is_nonceP [? ->].
 iMod (public_publish (E:=⊤) ltac:(solve_ndisj) with "Hctx [] [] [] Htt Htts") as "[_ #Hpub]";
   [|by move: Hn {Hn'} => /is_nonceP [? ->]|by move: Hn' {Hn} => /is_nonceP [? ->]|].

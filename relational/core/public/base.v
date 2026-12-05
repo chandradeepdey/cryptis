@@ -31,7 +31,7 @@ Context `{!relocG Σ, !publicGS Σ}.
 Abbreviation iProp := (iProp Σ).
 Abbreviation iPropO := (iPropO Σ).
 
-Implicit Types t tsub tsup troot tprot t'sub t'sup t'root t'prot : term.
+Implicit Types t tsub tsup tbase t'sub t'sup t'base : term.
 Implicit Types st : state.
 Implicit Types states_l states_r : gmap term state.
 Implicit Types P : term -> term -> iProp.
@@ -54,15 +54,6 @@ Lemma is_immediate_subterm_sign_key (sk : sign_key) :
   is_immediate_subterm (seed_of_sign_key sk) sk.
 Proof. rewrite [term_of_sign_key]unlock. exact: SubtermKey. Qed.
 
-Inductive subterm_path : term → list term → term → Prop :=
-  | SubtermPathOne tsub t :
-      is_immediate_subterm tsub t →
-      subterm_path t [] tsub
-  | SubtermPathStep tsub path troot t :
-      is_immediate_subterm tsub t →
-      subterm_path tsub path troot →
-      subterm_path t (tsub :: path) troot.
-
 Lemma is_immediate_subterm_lt tsub t :
   is_immediate_subterm tsub t → tsize tsub < tsize t.
 Proof.
@@ -75,8 +66,17 @@ case => *;
   | rewrite (tsize_eq (THash _)) ]; lia.
 Qed.
 
-Lemma subterm_path_lt t path troot :
-  subterm_path t path troot → tsize troot < tsize t.
+Inductive subterm_path : term → list term → term → Prop :=
+  | SubtermPathOne tsub t :
+      is_immediate_subterm tsub t →
+      subterm_path t [] tsub
+  | SubtermPathStep tsub path tbase t :
+      is_immediate_subterm tsub t →
+      subterm_path tsub path tbase →
+      subterm_path t (tsub :: path) tbase.
+
+Lemma subterm_path_lt t path tbase :
+  subterm_path t path tbase → tsize tbase < tsize t.
 Proof.
 elim => [?? /is_immediate_subterm_lt // | ???? /is_immediate_subterm_lt ? _ ?]; lia.
 Qed.
@@ -110,18 +110,6 @@ Definition opaque_r t' : iProp :=
     end
   | _ => False
   end.
-
-#[global] Instance opaque_l_persistent t : Persistent (opaque_l t).
-Proof. rewrite /opaque_l. apply _. Qed.
-
-#[global] Instance opaque_r_persistent t' : Persistent (opaque_r t').
-Proof. rewrite /opaque_r. apply _. Qed.
-
-#[global] Instance opaque_l_timeless t : Timeless (opaque_l t).
-Proof. rewrite /opaque_l. apply _. Qed.
-
-#[global] Instance opaque_r_timeless t' : Timeless (opaque_r t').
-Proof. rewrite /opaque_r. apply _. Qed.
 
 Definition same_shape (R : term → term → iProp) t t' : iProp :=
   match t, t' with
@@ -165,13 +153,6 @@ Definition linked_shape (R : term → term → iProp) t t' : iProp :=
   | _, _ => False
   end.
 
-#[global] Instance same_shape_persistent R t t' :
-  (∀ a b, Persistent (R a b)) → Persistent (same_shape R t t').
-Proof. move=> ?. rewrite /same_shape. case: t; case: t' => *; apply _. Qed.
-
-#[global] Instance linked_shape_persistent R t t' : Persistent (linked_shape R t t').
-Proof. rewrite /linked_shape. case: t; case: t' => *; apply _. Qed.
-
 Fixpoint public t t' : iProp :=
   minted t ∧ minted_spec t' ∧
   (same_shape public t t' ∨
@@ -181,8 +162,27 @@ Fixpoint public t t' : iProp :=
 #[local] Notation "PUB⟨ a , b ⟩" := (public a b)
   (at level 0, no associativity, format "PUB⟨ a , b ⟩").
 
+#[global] Instance same_shape_persistent R t t' :
+  (∀ a b, Persistent (R a b)) → Persistent (same_shape R t t').
+Proof. move=> ?. rewrite /same_shape. case: t; case: t' => *; apply _. Qed.
+
+#[global] Instance linked_shape_persistent R t t' : Persistent (linked_shape R t t').
+Proof. rewrite /linked_shape. case: t; case: t' => *; apply _. Qed.
+
+#[global] Instance opaque_l_persistent t : Persistent (opaque_l t).
+Proof. rewrite /opaque_l. apply _. Qed.
+
+#[global] Instance opaque_r_persistent t' : Persistent (opaque_r t').
+Proof. rewrite /opaque_r. apply _. Qed.
+
 #[global] Instance public_persistent t t' : Persistent (PUB⟨t, t'⟩).
 Proof. elim/term_ind': t t' => /=; rewrite /same_shape /linked_shape; apply _. Qed.
+
+#[global] Instance opaque_l_timeless t : Timeless (opaque_l t).
+Proof. rewrite /opaque_l. apply _. Qed.
+
+#[global] Instance opaque_r_timeless t' : Timeless (opaque_r t').
+Proof. rewrite /opaque_r. apply _. Qed.
 
 #[global] Instance public_timeless t t' : Timeless (PUB⟨t, t'⟩).
 Proof.
@@ -217,80 +217,80 @@ Section Invariant.
 #[local] Notation "PUB⟨ a , b ⟩" := (public a b)
   (at level 0, no associativity, format "PUB⟨ a , b ⟩").
 
-Definition protected_by_chain_l t path tprot : iProp :=
-  ⌜subterm_path t path tprot⌝ ∗
-  ([∗ list] t1 ∈ path, holds_subterm_l t t1) ∗
-  (secret_in_l tprot ∨ (⌜is_nonce tprot⌝ ∨ ∃ t'prot, linked_in_l tprot t'prot) ∗ holds_subterm_l t tprot).
+Definition holds_back_chain_l t path tbase : iProp :=
+  ⌜subterm_path t path tbase⌝ ∗
+  ([∗ list] t1 ∈ path, holds_back_l t t1) ∗
+  (secret_in_l tbase ∨ (⌜is_nonce tbase⌝ ∨ ∃ t'base, linked_in_l tbase t'base) ∗ holds_back_l t tbase).
 
-Definition protected_by_chain_r t' path t'prot : iProp :=
-  ⌜subterm_path t' path t'prot⌝ ∗
-  ([∗ list] t1' ∈ path, holds_subterm_r t' t1') ∗
-  (secret_in_r t'prot ∨ (⌜is_nonce t'prot⌝ ∨ ∃ tprot, linked_in_r tprot t'prot) ∗ holds_subterm_r t' t'prot).
+Definition holds_back_chain_r t' path t'base : iProp :=
+  ⌜subterm_path t' path t'base⌝ ∗
+  ([∗ list] t1' ∈ path, holds_back_r t' t1') ∗
+  (secret_in_r t'base ∨ (⌜is_nonce t'base⌝ ∨ ∃ tbase, linked_in_r tbase t'base) ∗ holds_back_r t' t'base).
 
-Definition protected_deposit_l t : iProp :=
-  ⌜is_nonce t⌝ ∨ ∃ path tprot, protected_by_chain_l t path tprot.
+Definition hidden_by_chain_l t : iProp :=
+  ⌜is_nonce t⌝ ∨ ∃ path tbase, holds_back_chain_l t path tbase.
 
-Definition protected_deposit_r t' : iProp :=
-  ⌜is_nonce t'⌝ ∨ ∃ path t'prot, protected_by_chain_r t' path t'prot.
+Definition hidden_by_chain_r t' : iProp :=
+  ⌜is_nonce t'⌝ ∨ ∃ path t'base, holds_back_chain_r t' path t'base.
 
-Definition protects_deposit_l t : iProp :=
+Definition not_publicly_linked_deposit_l t : iProp :=
   ⌜is_nonce t⌝ ∨
-  ∃ path tprot, protected_by_chain_l t path tprot ∗ protected_via_l t path tprot.
+  ∃ path tbase, holds_back_chain_l t path tbase ∗ states_meta_via_l t path tbase.
 
-Definition protects_deposit_r t' : iProp :=
+Definition not_publicly_linked_deposit_r t' : iProp :=
   ⌜is_nonce t'⌝ ∨
-  ∃ path t'prot, protected_by_chain_r t' path t'prot ∗ protected_via_r t' path t'prot.
+  ∃ path t'base, holds_back_chain_r t' path t'base ∗ states_meta_via_r t' path t'base.
 
-Definition public_deposit_l t t' : iProp :=
+Definition publicly_linked_deposit_l t t' : iProp :=
   match t, t' with
   | TSeal k t1, TSeal k' t1' =>
     match k with
     | TKey AEnc s =>
       (PUB⟨t1, t1'⟩ ∨ secret_in_l (TKey ADec s)) ∗ seal_release_l (TSeal k t1) ∨
-      (∃ dk', linked_in_l (TKey ADec s) dk') ∗ holds_key_l t1 k
+      (∃ dk', linked_in_l (TKey ADec s) dk') ∗ holds_back_key_l t1 k
     | TKey SEnc s =>
       (PUB⟨t1, t1'⟩ ∨ secret_in_l (TKey SEnc s)) ∗ seal_release_l (TSeal k t1) ∨
-      (∃ dk', linked_in_l (TKey SEnc s) dk') ∗ holds_key_l t1 k
+      (∃ dk', linked_in_l (TKey SEnc s) dk') ∗ holds_back_key_l t1 k
     | _ => PUB⟨t1, t1'⟩
     end
-  | TKey ADec s, _ => term_token (TKey AEnc s) (↑holdN)
-  | TKey SEnc s, _ => term_token (TKey SEnc s) (↑holdN)
+  | TKey ADec s, _ => key_not_held_back_l (TKey AEnc s)
+  | TKey SEnc s, _ => key_not_held_back_l (TKey SEnc s)
   | _, _ => True
   end.
 
-Definition public_deposit_r t t' : iProp :=
+Definition publicly_linked_deposit_r t t' : iProp :=
   match t', t with
   | TSeal k' t1', TSeal k t1 =>
     match k' with
     | TKey AEnc s' =>
       (PUB⟨t1, t1'⟩ ∨ secret_in_r (TKey ADec s')) ∗ seal_release_r (TSeal k' t1') ∨
-      (∃ dk, linked_in_r dk (TKey ADec s')) ∗ holds_key_r t1' k'
+      (∃ dk, linked_in_r dk (TKey ADec s')) ∗ holds_back_key_r t1' k'
     | TKey SEnc s' =>
       (PUB⟨t1, t1'⟩ ∨ secret_in_r (TKey SEnc s')) ∗ seal_release_r (TSeal k' t1') ∨
-      (∃ dk, linked_in_r dk (TKey SEnc s')) ∗ holds_key_r t1' k'
+      (∃ dk, linked_in_r dk (TKey SEnc s')) ∗ holds_back_key_r t1' k'
     | _ => PUB⟨t1, t1'⟩
     end
-  | TKey ADec s', _ => term_token_spec (TKey AEnc s') (↑holdN)
-  | TKey SEnc s', _ => term_token_spec (TKey SEnc s') (↑holdN)
+  | TKey ADec s', _ => key_not_held_back_r (TKey AEnc s')
+  | TKey SEnc s', _ => key_not_held_back_r (TKey SEnc s')
   | _, _ => True
   end.
 
-Definition public_states_l_deposits states_l : iProp :=
+Definition states_l_deposits states_l : iProp :=
   [∗ map] t ↦ st ∈ states_l,
     match st with
-    | PublicLink t' => public_deposit_l t t' ∗ prots_token_l t
-    | _ => protects_deposit_l t
+    | PublicLink t' => publicly_linked_deposit_l t t' ∗ not_held_back_l t
+    | _ => not_publicly_linked_deposit_l t
     end.
 
-Definition public_states_r_deposits states_r : iProp :=
+Definition states_r_deposits states_r : iProp :=
   [∗ map] t' ↦ st ∈ states_r,
     match st with
-    | PublicLink t => public_deposit_r t t' ∗ prots_token_r t'
-    | _ => protects_deposit_r t'
+    | PublicLink t => publicly_linked_deposit_r t t' ∗ not_held_back_r t'
+    | _ => not_publicly_linked_deposit_r t'
     end.
 
-Definition public_states_deposits states_l states_r : iProp :=
-  public_states_l_deposits states_l ∗ public_states_r_deposits states_r.
+Definition states_deposits states_l states_r : iProp :=
+  states_l_deposits states_l ∗ states_r_deposits states_r.
 
 Definition public_PublicLink_l_consistent states_l : iProp :=
   ∀ t t', ⌜states_l !! t = Some (PublicLink t')⌝ → public t t'.
@@ -302,62 +302,68 @@ Definition public_PublicLink_consistent states_l states_r : iProp :=
   public_PublicLink_l_consistent states_l ∗ public_PublicLink_r_consistent states_r.
 
 Definition public_inv states_l states_r : iProp :=
-  public_states_inv states_l states_r ∗
-  public_states_deposits states_l states_r ∗
+  states_inv states_l states_r ∗
+  states_deposits states_l states_r ∗
   public_PublicLink_consistent states_l states_r.
 
 Definition public_ctx : iProp :=
   inv cryptisN (∃ states_l states_r, public_inv states_l states_r).
 
-#[global] Instance protected_deposit_l_timeless t : Timeless (protected_deposit_l t).
-Proof. rewrite /protected_deposit_l /protected_by_chain_l /holds_subterm_l. apply _. Qed.
+#[global] Instance hidden_by_chain_l_timeless t : Timeless (hidden_by_chain_l t).
+Proof. rewrite /hidden_by_chain_l /holds_back_chain_l /holds_back_l. apply _. Qed.
 
-#[global] Instance protected_deposit_r_timeless t' : Timeless (protected_deposit_r t').
-Proof. rewrite /protected_deposit_r /protected_by_chain_r /holds_subterm_r. apply _. Qed.
+#[global] Instance hidden_by_chain_r_timeless t' : Timeless (hidden_by_chain_r t').
+Proof. rewrite /hidden_by_chain_r /holds_back_chain_r /holds_back_r. apply _. Qed.
 
-#[global] Instance protects_deposit_l_timeless t : Timeless (protects_deposit_l t).
-Proof. rewrite /protects_deposit_l /protected_by_chain_l /holds_subterm_l. apply _. Qed.
+#[global] Instance not_publicly_linked_deposit_l_timeless t :
+  Timeless (not_publicly_linked_deposit_l t).
+Proof. rewrite /not_publicly_linked_deposit_l /holds_back_chain_l /holds_back_l. apply _. Qed.
 
-#[global] Instance protects_deposit_r_timeless t' : Timeless (protects_deposit_r t').
-Proof. rewrite /protects_deposit_r /protected_by_chain_r /holds_subterm_r. apply _. Qed.
+#[global] Instance not_publicly_linked_deposit_r_timeless t' :
+  Timeless (not_publicly_linked_deposit_r t').
+Proof. rewrite /not_publicly_linked_deposit_r /holds_back_chain_r /holds_back_r. apply _. Qed.
 
-Lemma protects_deposit_protected_l t : protects_deposit_l t -∗ protected_deposit_l t.
-Proof. iIntros "[?|(%path & %tprot & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
+Lemma not_publicly_linked_deposit_l_hidden_by_chain_l t :
+  not_publicly_linked_deposit_l t -∗ hidden_by_chain_l t.
+Proof. iIntros "[?|(%path & %tbase & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
 
-Lemma protects_deposit_protected_r t' : protects_deposit_r t' -∗ protected_deposit_r t'.
-Proof. iIntros "[?|(%path & %t'prot & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
+Lemma not_publicly_linked_deposit_r_hidden_by_chain_r t' :
+  not_publicly_linked_deposit_r t' -∗ hidden_by_chain_r t'.
+Proof. iIntros "[?|(%path & %t'base & ? & _)]"; [by iLeft | iRight; by iExists _, _]. Qed.
 
-Lemma protects_deposit_chain_l t path tprot :
+Lemma not_publicly_linked_deposit_l_holds_back_chain_l t path tbase :
   ¬ is_nonce t →
-  protected_via_l t path tprot -∗ protects_deposit_l t -∗
-  protected_by_chain_l t path tprot.
+  states_meta_via_l t path tbase -∗ not_publicly_linked_deposit_l t -∗
+  holds_back_chain_l t path tbase.
 Proof.
-iIntros (Ht) "#via [%Hn|(%path1 & %tprot1 & prot & via1)]"; first by case: (Ht Hn).
-by iDestruct (protected_via_l_agree with "via via1") as %[-> ->].
+iIntros (Ht) "#via [%Hn|(%path1 & %tbase1 & chain & via1)]"; first by case: (Ht Hn).
+by iDestruct (states_meta_via_l_agree with "via via1") as %[-> ->].
 Qed.
 
-Lemma protects_deposit_chain_r t' path t'prot :
+Lemma not_publicly_linked_deposit_r_holds_back_chain_r t' path t'base :
   ¬ is_nonce t' →
-  protected_via_r t' path t'prot -∗ protects_deposit_r t' -∗
-  protected_by_chain_r t' path t'prot.
+  states_meta_via_r t' path t'base -∗ not_publicly_linked_deposit_r t' -∗
+  holds_back_chain_r t' path t'base.
 Proof.
-iIntros (Ht) "#via [%Hn|(%path1 & %t'prot1 & prot & via1)]"; first by case: (Ht Hn).
-by iDestruct (protected_via_r_agree with "via via1") as %[-> ->].
+iIntros (Ht) "#via [%Hn|(%path1 & %t'base1 & chain & via1)]"; first by case: (Ht Hn).
+by iDestruct (states_meta_via_r_agree with "via via1") as %[-> ->].
 Qed.
 
-#[global] Instance public_states_l_deposits_timeless states_l :
-  Timeless (public_states_l_deposits states_l).
+#[global] Instance states_l_deposits_timeless states_l :
+  Timeless (states_l_deposits states_l).
 Proof.
 apply big_sepM_timeless => t st.
-rewrite /public_deposit_l /holds_key_l /seal_release_l /prots_token_l.
+rewrite /publicly_linked_deposit_l /holds_back_key_l /key_not_held_back_l /seal_release_l
+  /not_held_back_l.
 repeat case_match; apply _.
 Qed.
 
-#[global] Instance public_states_r_deposits_timeless states_r :
-  Timeless (public_states_r_deposits states_r).
+#[global] Instance states_r_deposits_timeless states_r :
+  Timeless (states_r_deposits states_r).
 Proof.
 apply big_sepM_timeless => t' st.
-rewrite /public_deposit_r /holds_key_r /seal_release_r /prots_token_r.
+rewrite /publicly_linked_deposit_r /holds_back_key_r /key_not_held_back_r /seal_release_r
+  /not_held_back_r.
 repeat case_match; apply _.
 Qed.
 
@@ -396,10 +402,10 @@ iMod (inv_alloc cryptisN _
         (∃ states_l states_r, public_inv states_l states_r)%I
         with "[Hstates_l Hstates_r]") as "#Hinv"; last by iFrame "#∗".
 iModIntro. iExists ∅, ∅.
-rewrite /public_inv /public_states_inv
-        /public_states_l_auth /public_states_r_auth
-        /public_states_deposits
-        /public_states_l_deposits /public_states_r_deposits
+rewrite /public_inv /states_inv
+        /states_auth_l /states_auth_r
+        /states_deposits
+        /states_l_deposits /states_r_deposits
         !fmap_empty !dom_empty_L !big_sepM_empty !big_sepS_empty.
 iFrame. rewrite !left_id.
 iSplit.

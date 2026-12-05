@@ -337,24 +337,24 @@ rewrite (term_token_difference (seed_of_aenc_key skA) (↑storeN)
 iDestruct "token_a" as "[token_store _]".
 iMod (public_secret_nonce_r (E:=⊤) Hnonce_a' ltac:(solve_ndisj)
         with "Hctx token_spec_a") as "[#secret_a' _]".
-iDestruct (term_token_public_token_l with "token_skA") as "(token_skA & _ & _)";
+iDestruct (term_token_split_l with "token_skA") as "(token_skA & _ & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_spec_skA'") as "(token_spec_skA' & _ & _)";
+iDestruct (term_token_spec_split_r with "token_spec_skA'") as "(token_spec_skA' & _ & _)";
   first solve_not_TSeal.
 iMod (public_secret_step_l (E:=⊤) (is_immediate_subterm_aenc_key skA) ltac:(solve_ndisj)
         with "Hctx secret_a token_skA") as "#secret_skA".
 iMod (public_secret_step_r (E:=⊤) (is_immediate_subterm_aenc_key skA') ltac:(solve_ndisj)
         with "Hctx secret_a' token_spec_skA'") as "#secret_skA'".
-iDestruct (term_token_public_token_l with "token_pkA") as "(token_pkA & seals_a & holds_a & _)";
+iDestruct (term_token_split_l with "token_pkA") as "(token_pkA & seals_a & holds_a & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_spec_pkA'")
+iDestruct (term_token_spec_split_r with "token_spec_pkA'")
   as "(token_spec_pkA' & seals_a' & holds_a' & _)";
   first solve_not_TSeal.
 iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
         with "Hctx [] [] [] token_pkA token_spec_pkA'") as "[#elem_pkA #Hpub]".
 { iIntros "!> #elem". rewrite public_aenc_key. iRight.
   do 3 (iSplit; first done).
-  by iApply secret_in_linked. }
+  by iApply secret_in_l_secret_in_r_linked. }
 { by rewrite [term_of_aenc_key]unlock. }
 { by rewrite [term_of_aenc_key]unlock. }
 rel_alloc_l l as "Hl". rel_alloc_r l' as "Hl'".
@@ -397,7 +397,7 @@ iIntros (? ?) "(%msg & %msg' & -> & -> & #mint_msg & #mint_spec_msg')"=> /=.
 rel_pures.
 rel_apply (refines_nondet_aenc skA skA' (N.@"m")
   with "Hctx mint_skA mint_spec_skA' elem_pkA [] mint_msg mint_spec_msg'").
-{ by iApply secret_in_linked. }
+{ by iApply secret_in_l_secret_in_r_linked. }
 iIntros (p p') "_ _ _ _ upd". iModIntro. rel_pures.
 (* Store the challenge and link it. *)
 rel_bind_l (acquire _ _). rel_bind_r (acquire _ _).

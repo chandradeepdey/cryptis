@@ -181,15 +181,15 @@ case: b; rel_pures.
   iEval (rewrite minted_spec_senc) in "mint_k'".
   iMod (public_secret_nonce_r (E:=⊤) Ha' ltac:(solve_ndisj) with "Hctx tok_a'")
     as "[#sec_a' _]".
-  iDestruct (term_token_public_token_l with "tok") as "(tok & _ & rel & _)";
+  iDestruct (term_token_split_l with "tok") as "(tok & _ & rel & _)";
     first (rewrite /sess_key; solve_not_TSeal).
-  iDestruct (term_token_public_token_r with "tok_k'") as "(tok_k' & _ & rel' & _)";
+  iDestruct (term_token_spec_split_r with "tok_k'") as "(tok_k' & _ & rel' & _)";
     first solve_not_TSeal.
   iMod (public_publish (E:=⊤) ltac:(solve_ndisj) with "Hctx [] [rel] [rel'] tok tok_k'")
     as "[_ #Hk]"; [|by rewrite /sess_key [term_of_senc_key]unlock..|].
   { iIntros "!> #link". rewrite /sess_key [term_of_senc_key]unlock public_TKey.
     iSplit; first done. iRight. do 3 (iSplit; first done). iSplit; last done.
-    by iApply secret_in_linked. }
+    by iApply secret_in_l_secret_in_r_linked. }
   by rel_apply (refines_send with "Hc Hk").
 - rel_apply_l (refines_mk_senc_key_l _ _ (λ k, {[k]}) _ Hdisj with "Hctx []").
   { iIntros (?). rewrite big_sepS_singleton. iModIntro. by iSplit; iIntros "?". }
@@ -197,15 +197,15 @@ case: b; rel_pures.
   iEval (rewrite minted_senc) in "mint_k".
   iMod (public_secret_nonce_l (E:=⊤) Ha ltac:(solve_ndisj) with "Hctx tok_a")
     as "[#sec_a _]".
-  iDestruct (term_token_public_token_l with "tok_k") as "(tok_k & _ & rel & _)";
+  iDestruct (term_token_split_l with "tok_k") as "(tok_k & _ & rel & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tok'") as "(tok' & _ & rel' & _)";
+  iDestruct (term_token_spec_split_r with "tok'") as "(tok' & _ & rel' & _)";
     first (rewrite /sess_key; solve_not_TSeal).
   iMod (public_publish (E:=⊤) ltac:(solve_ndisj) with "Hctx [] [rel] [rel'] tok_k tok'")
     as "[_ #Hk]"; [|by rewrite /sess_key [term_of_senc_key]unlock..|].
   { iIntros "!> #link". rewrite /sess_key [term_of_senc_key]unlock public_TKey.
     iSplit; first done. iRight. do 3 (iSplit; first done). iSplit; last done.
-    by iApply secret_in_linked. }
+    by iApply secret_in_l_secret_in_r_linked. }
   by rel_apply (refines_send with "Hc Hk").
 Qed.
 

@@ -1,6 +1,6 @@
-(** The responder.  When its peer is I, its nonce is secret, and it protects
+(** The responder.  When its peer is I, its nonce is secret, and it keeps
     the session secret and the plaintexts of the reply and of the third
-    message.  The honest reply goes into the invariant of I's key, together
+    message hidden.  The honest reply goes into the invariant of I's key, together
     with what the session gives both roles and what I needs to send the
     third message. *)
 
@@ -221,9 +221,9 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
   (⌜x2 = Spec.pkey skI⌝ → session (seed_l x1 nR) (seed_r x1' nR')))%I
   with "[-]" as ">#(Hinfo & Hc2 & Hsess)".
 { case: (decide (x2 = Spec.pkey skI)) => [eX|neX]; last first.
-  { iDestruct (term_token_public_token_l with "tt_n") as "(tt_n & _ & _)";
+  { iDestruct (term_token_split_l with "tt_n") as "(tt_n & _ & _)";
       first solve_not_TSeal.
-    iDestruct (term_token_public_token_r with "tts_n") as "(tts_n & _ & _)";
+    iDestruct (term_token_spec_split_r with "tts_n") as "(tts_n & _ & _)";
       first solve_not_TSeal.
     iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
             with "Hctx [] [] [] tt_n tts_n")
@@ -237,29 +237,29 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
     iDestruct "Hx1" as "[#H1|[%eX _]]"; last by case: neX; case: eX.
     by iFrame "#". }
   have eX' := proj1 HX eX. subst x2 x2'.
-  iDestruct (term_token_public_token_l with "tt_p1") as "(tt_p1 & _ & _)";
+  iDestruct (term_token_split_l with "tt_p1") as "(tt_p1 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_l with "tt_p2") as "(tt_p2 & _ & _)";
+  iDestruct (term_token_split_l with "tt_p2") as "(tt_p2 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_l with "tt_p3") as "(tt_p3 & _ & _)";
+  iDestruct (term_token_split_l with "tt_p3") as "(tt_p3 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_l with "tt_q1") as "(tt_q1 & _ & _)";
+  iDestruct (term_token_split_l with "tt_q1") as "(tt_q1 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_l with "tt_pl") as "(tt_pl & _ & _)";
+  iDestruct (term_token_split_l with "tt_pl") as "(tt_pl & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_p1") as "(tts_p1 & _ & _)";
+  iDestruct (term_token_spec_split_r with "tts_p1") as "(tts_p1 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_p2") as "(tts_p2 & _ & _)";
+  iDestruct (term_token_spec_split_r with "tts_p2") as "(tts_p2 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_p3") as "(tts_p3 & _ & _)";
+  iDestruct (term_token_spec_split_r with "tts_p3") as "(tts_p3 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_q1") as "(tts_q1 & _ & _)";
+  iDestruct (term_token_spec_split_r with "tts_q1") as "(tts_q1 & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_pl") as "(tts_pl & _ & _)";
+  iDestruct (term_token_spec_split_r with "tts_pl") as "(tts_pl & _ & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_l with "tt_s") as "(tt_s & tt_s_seal & _)";
+  iDestruct (term_token_split_l with "tt_s") as "(tt_s & tt_s_seal & _)";
     first solve_not_TSeal.
-  iDestruct (term_token_public_token_r with "tts_s") as "(tts_s & tts_s_seal & _)";
+  iDestruct (term_token_spec_split_r with "tts_s") as "(tts_s & tts_s_seal & _)";
     first solve_not_TSeal.
   iMod (public_secret_nonce_l (E:=⊤) HnR with "Hctx tt_n")
     as "[#sec tok]"; first solve_ndisj.
@@ -269,14 +269,14 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
   iMod (term_meta_spec_set respN nR with "tok'") as "#meta'"; first solve_ndisj.
   iAssert (resp_nonce nR nR') as "#HnR"; first by iFrame "#".
   (* The third message. *)
-  iAssert (protected_deposit_l (Spec.tag (Tag m3N) nR)) with "[]" as "by_tg3".
-  { iApply (protected_deposit_secret_l (SubtermPathOne (Htag _ _)) with "[] sec") => //. }
-  iAssert (protected_deposit_r (Spec.tag (Tag m3N) nR')) with "[]" as "by_tg3'".
-  { iApply (protected_deposit_secret_r (SubtermPathOne (Htag _ _)) with "[] sec'") => //. }
+  iAssert (hidden_by_chain_l (Spec.tag (Tag m3N) nR)) with "[]" as "by_tg3".
+  { iApply (hidden_by_chain_secret_l (SubtermPathOne (Htag _ _)) with "[] sec") => //. }
+  iAssert (hidden_by_chain_r (Spec.tag (Tag m3N) nR')) with "[]" as "by_tg3'".
+  { iApply (hidden_by_chain_secret_r (SubtermPathOne (Htag _ _)) with "[] sec'") => //. }
   (* The session secret. *)
-  iAssert (protected_deposit_l (Spec.of_list [Spec.pkey skI; Spec.pkey skR; x1; nR]))
+  iAssert (hidden_by_chain_l (Spec.of_list [Spec.pkey skI; Spec.pkey skR; x1; nR]))
     with "[tt_p3 tt_p2 tt_p1]" as "by_s".
-  { iApply (protected_deposit_secret_l
+  { iApply (hidden_by_chain_secret_l
               (path:=[TPair (Spec.pkey skR) (TPair x1 (TPair nR (TInt 0)));
                       TPair x1 (TPair nR (TInt 0));
                       TPair nR (TInt 0)])
@@ -289,9 +289,9 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
   iDestruct (public_token_l_split with "tt_s") as "(tt_s & _ & _)".
   iMod (public_secret_l (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s tt_s")
     as "#sec_s".
-  iAssert (protected_deposit_r (Spec.of_list [Spec.pkey skI'; Spec.pkey skR'; x1'; nR']))
+  iAssert (hidden_by_chain_r (Spec.of_list [Spec.pkey skI'; Spec.pkey skR'; x1'; nR']))
     with "[tts_p3 tts_p2 tts_p1]" as "by_s'".
-  { iApply (protected_deposit_secret_r
+  { iApply (hidden_by_chain_secret_r
               (path:=[TPair (Spec.pkey skR') (TPair x1' (TPair nR' (TInt 0)));
                       TPair x1' (TPair nR' (TInt 0));
                       TPair nR' (TInt 0)])
@@ -305,9 +305,9 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
   iMod (public_secret_r (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s' tts_s")
     as "#sec_s'".
   (* The plaintext of the reply. *)
-  iAssert (protected_deposit_l (Spec.tag (Tag m2N) (Spec.of_list [x1; nR; Spec.pkey skR])))
+  iAssert (hidden_by_chain_l (Spec.tag (Tag m2N) (Spec.of_list [x1; nR; Spec.pkey skR])))
     with "[tt_pl tt_q1]" as "by_tg".
-  { iApply (protected_deposit_secret_l
+  { iApply (hidden_by_chain_secret_l
               (path:=[Spec.of_list [x1; nR; Spec.pkey skR];
                       TPair nR (TPair (Spec.pkey skR) (TInt 0))])
               with "[tt_pl tt_q1] sec").
@@ -315,9 +315,9 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iAssert (protected_deposit_r (Spec.tag (Tag m2N) (Spec.of_list [x1'; nR'; Spec.pkey skR'])))
+  iAssert (hidden_by_chain_r (Spec.tag (Tag m2N) (Spec.of_list [x1'; nR'; Spec.pkey skR'])))
     with "[tts_pl tts_q1]" as "by_tg'".
-  { iApply (protected_deposit_secret_r
+  { iApply (hidden_by_chain_secret_r
               (path:=[Spec.of_list [x1'; nR'; Spec.pkey skR'];
                       TPair nR' (TPair (Spec.pkey skR') (TInt 0))])
               with "[tts_pl tts_q1] sec'").

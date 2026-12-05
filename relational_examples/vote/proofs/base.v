@@ -56,9 +56,9 @@ Definition urn_inv skT skT' : iProp :=
     never_sealed_under_r (Spec.pkey skT') Ek' ∗
     term_token (Spec.pkey skT) Eh ∗
     term_token_spec (Spec.pkey skT') Eh' ∗
-    □ (∀ p, ⌜↑seal_namespace p ⊆ Ek ∧ ↑holdN.@p ⊆ Eh⌝ ∨
+    □ (∀ p, ⌜↑seal_namespace p ⊆ Ek ∧ ↑key_heldN.@p ⊆ Eh⌝ ∨
             term_meta (TSeal (Spec.pkey skT) p) urnN ()) ∗
-    □ (∀ p', ⌜↑seal_namespace p' ⊆ Ek' ∧ ↑holdN.@p' ⊆ Eh'⌝ ∨
+    □ (∀ p', ⌜↑seal_namespace p' ⊆ Ek' ∧ ↑key_heldN.@p' ⊆ Eh'⌝ ∨
              term_meta_spec (TSeal (Spec.pkey skT') p') urnN ()).
 
 Definition arb_key skT skT' : iProp :=
@@ -96,8 +96,8 @@ Lemma urn_inv_seal E skT skT' p p' (P : iProp) :
   term_token_spec (TSeal (Spec.pkey skT') p') (↑urnN) -∗
   (never_sealed_under_l (Spec.pkey skT) (↑seal_namespace p) -∗
    never_sealed_under_r (Spec.pkey skT') (↑seal_namespace p') -∗
-   holds_key_l p (Spec.pkey skT) -∗
-   holds_key_r p' (Spec.pkey skT') ={E ∖ ↑urnN}=∗ P) ={E}=∗ P.
+   holds_back_key_l p (Spec.pkey skT) -∗
+   holds_back_key_r p' (Spec.pkey skT') ={E ∖ ↑urnN}=∗ P) ={E}=∗ P.
 Proof.
 iIntros (HE) "#Hinv tc tc' upd".
 iInv "Hinv" as "(%Ek & %Ek' & %Eh & %Eh' & >ns & >ns' & >hold & >hold' & >#Hall & >#Hall')".
@@ -108,8 +108,8 @@ iDestruct ("Hall'" $! p') as "[[%sub_s' %sub_h']|#Hm']"; last first.
 rewrite /never_sealed_under_l /never_sealed_under_r.
 rewrite (term_token_difference _ (↑seal_namespace p) Ek) //.
 rewrite (term_token_spec_difference _ (↑seal_namespace p') Ek') //.
-rewrite (term_token_difference _ (↑holdN.@p) Eh) //.
-rewrite (term_token_spec_difference _ (↑holdN.@p') Eh') //.
+rewrite (term_token_difference _ (↑key_heldN.@p) Eh) //.
+rewrite (term_token_spec_difference _ (↑key_heldN.@p') Eh') //.
 iDestruct "ns" as "[ns_p ns]". iDestruct "ns'" as "[ns_p' ns']".
 iDestruct "hold" as "[hold_p hold]". iDestruct "hold'" as "[hold_p' hold']".
 iMod ("upd" with "ns_p ns_p' hold_p hold_p'") as "HP".
@@ -200,7 +200,7 @@ rewrite -[Spec.pkey (TKey Sign s)]/(TKey Verify s) -[Spec.pkey (TKey Sign s')]/(
 rewrite minted_TKey minted_spec_TKey public_TKey.
 iIntros "#? #? #? #? #?". iSplit; first done. iRight.
 do 3 (iSplit; first done). iSplit; last done.
-by iApply secret_in_linked.
+by iApply secret_in_l_secret_in_r_linked.
 Qed.
 
 Lemma pub_sign skV skV' t t' :
@@ -219,7 +219,7 @@ rewrite public_TSeal. iRight.
 rewrite minted_TSeal minted_spec_TSeal.
 iSplit; first by iSplit. iSplit; first by iSplit. iSplit; first done.
 iLeft. iSplit.
-- by iApply secret_in_linked.
+- by iApply secret_in_l_secret_in_r_linked.
 - iModIntro. by iSplit.
 Qed.
 
@@ -304,23 +304,23 @@ iMod (public_secret_nonce_l (E:=⊤) Hnonce ltac:(solve_ndisj) with "Hctx token_
   as "[#secret_s _]".
 iMod (public_secret_nonce_r (E:=⊤) Hnonce' ltac:(solve_ndisj) with "Hctx token_s'")
   as "[#secret_s' _]".
-iDestruct (term_token_public_token_l with "token_sk") as "(token_sk & _ & _)";
+iDestruct (term_token_split_l with "token_sk") as "(token_sk & _ & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_sk'") as "(token_sk' & _ & _)";
+iDestruct (term_token_spec_split_r with "token_sk'") as "(token_sk' & _ & _)";
   first solve_not_TSeal.
 iMod (public_secret_step_l (E:=⊤) (is_immediate_subterm_aenc_key skT) ltac:(solve_ndisj)
         with "Hctx secret_s token_sk") as "#secret_sk".
 iMod (public_secret_step_r (E:=⊤) (is_immediate_subterm_aenc_key skT') ltac:(solve_ndisj)
         with "Hctx secret_s' token_sk'") as "#secret_sk'".
-iDestruct (term_token_public_token_l with "token_pk") as "(token_pk & seals & holds & _)";
+iDestruct (term_token_split_l with "token_pk") as "(token_pk & seals & holds & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_pk'") as "(token_pk' & seals' & holds' & _)";
+iDestruct (term_token_spec_split_r with "token_pk'") as "(token_pk' & seals' & holds' & _)";
   first solve_not_TSeal.
 iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
         with "Hctx [] [] [] token_pk token_pk'") as "[#elem_pk #pub_pk]".
 { iIntros "!> #elem". rewrite public_aenc_key. iRight.
   do 3 (iSplit; first done).
-  by iApply secret_in_linked. }
+  by iApply secret_in_l_secret_in_r_linked. }
 { by rewrite [term_of_aenc_key]unlock. }
 { by rewrite [term_of_aenc_key]unlock. }
 iMod (inv_alloc urnN _ (urn_inv skT skT') with "[seals seals' holds holds']") as "#Hurn".
@@ -353,7 +353,7 @@ rel_apply_r (refines_mk_sign_key_r _ _ (λ t, {[t]}) (λ t, {[t]}) _ Hdisj with 
   [solve_minted_iff.. |].
 iIntros (skV') "%Hnonce' #mint_sk' token_s' token_sk' token_pk'".
 split_term_tokens.
-(* Seeds: secret; they protect the signing keys, which are secret in turn. *)
+(* Seeds: secret; they keep the signing keys hidden, and the keys are secret in turn. *)
 iMod (public_secret_nonce_l (E:=⊤) Hnonce ltac:(solve_ndisj) with "Hctx token_s")
   as "[#secret_s token_s]".
 iMod (public_secret_nonce_r (E:=⊤) Hnonce' ltac:(solve_ndisj) with "Hctx token_s'")
@@ -361,17 +361,17 @@ iMod (public_secret_nonce_r (E:=⊤) Hnonce' ltac:(solve_ndisj) with "Hctx token
 rewrite (term_token_difference (seed_of_sign_key skV) (↑signedN)
            (⊤ ∖ ↑hypercryptisN)); last solve_ndisj.
 iDestruct "token_s" as "[token_signed _]".
-iDestruct (term_token_public_token_l with "token_sk") as "(token_sk & seals & _)";
+iDestruct (term_token_split_l with "token_sk") as "(token_sk & seals & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_sk'") as "(token_sk' & seals' & _)";
+iDestruct (term_token_spec_split_r with "token_sk'") as "(token_sk' & seals' & _)";
   first solve_not_TSeal.
 iMod (public_secret_step_l (E:=⊤) (is_immediate_subterm_sign_key skV)
         ltac:(solve_ndisj) with "Hctx secret_s token_sk") as "#secret_sk".
 iMod (public_secret_step_r (E:=⊤) (is_immediate_subterm_sign_key skV')
         ltac:(solve_ndisj) with "Hctx secret_s' token_sk'") as "#secret_sk'".
-iDestruct (term_token_public_token_l with "token_pk") as "(token_pk & _ & _)";
+iDestruct (term_token_split_l with "token_pk") as "(token_pk & _ & _)";
   first solve_not_TSeal.
-iDestruct (term_token_public_token_r with "token_pk'") as "(token_pk' & _ & _)";
+iDestruct (term_token_spec_split_r with "token_pk'") as "(token_pk' & _ & _)";
   first solve_not_TSeal.
 iMod (public_publish (E:=⊤) ltac:(solve_ndisj)
         with "Hctx [] [] [] token_pk token_pk'") as "[#elem_pk #pub_pk]".
