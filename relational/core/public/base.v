@@ -13,6 +13,7 @@ from [t'] in the right run.
   back.  For a public ciphertext whose payload is hidden, the invariant
   holds its key back the same way. *)
 
+From elpi.apps Require Import locker.
 From iris.algebra Require Import gmap gset.
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
@@ -153,14 +154,23 @@ Definition opaque_r t' : iProp :=
   | _ => False
   end.
 
-Fixpoint public t t' : iProp :=
+lock Definition public : term → term → iProp :=
+  fix public t t' : iProp :=
+    (minted t ∧ minted_spec t' ∧
+     (same_shape public t t' ∨
+      (publicly_linked t t' ∧
+       (linked_shape public t t' ∨ (opaque_l t ∧ opaque_r t')))))%I.
+
+#[local] Notation "PUB⟨ a , b ⟩" := (public a b)
+  (at level 0, no associativity, format "PUB⟨ a , b ⟩").
+
+Lemma public_eq t t' :
+  PUB⟨t, t'⟩ ⊣⊢
   minted t ∧ minted_spec t' ∧
   (same_shape public t t' ∨
    (publicly_linked t t' ∧
     (linked_shape public t t' ∨ (opaque_l t ∧ opaque_r t')))).
-
-#[local] Notation "PUB⟨ a , b ⟩" := (public a b)
-  (at level 0, no associativity, format "PUB⟨ a , b ⟩").
+Proof. rewrite unlock. by case: t. Qed.
 
 #[global] Instance same_shape_persistent R t t' :
   (∀ a b, Persistent (R a b)) → Persistent (same_shape R t t').
@@ -176,7 +186,10 @@ Proof. rewrite /opaque_l. apply _. Qed.
 Proof. rewrite /opaque_r. apply _. Qed.
 
 #[global] Instance public_persistent t t' : Persistent (PUB⟨t, t'⟩).
-Proof. elim/term_ind': t t' => /=; rewrite /same_shape /linked_shape; apply _. Qed.
+Proof.
+elim/term_ind': t t' => *; rewrite public_eq /same_shape /linked_shape /=;
+  apply _.
+Qed.
 
 #[local] Lemma same_shape_timeless R t t' :
   (∀ tsub, tsize tsub < tsize t → ∀ t'sub, Timeless (R tsub t'sub)) →
@@ -224,7 +237,7 @@ Proof.
 elim/term_lt_ind: t t' => t IH t'.
 have := same_shape_timeless t' IH.
 have := linked_shape_timeless t' IH.
-by case: t {IH} => * /=; apply _.
+rewrite public_eq. by case: t {IH} => * /=; apply _.
 Qed.
 
 End Relation.

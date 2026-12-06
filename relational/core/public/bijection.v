@@ -76,7 +76,7 @@ elim: Hpath Hle => [tbase1 t1 Himm Hle | tsub path1 tbase1 t1 Himm Hpath1 IH Hle
 - iIntros "Hauth Hdeps [Hhold Hrest] %t' #Hs".
   iDestruct (same_shape_immediate_subterm_l Himm with "Hs") as "[%t'sub #Htsub]".
   have Hlt1 := is_immediate_subterm_lt Himm.
-  iDestruct (public_cases with "Htsub") as "[Hs1|[Hl1 _]]".
+  iDestruct (public_eq with "Htsub") as "(_ & _ & [Hs1|[Hl1 _]])".
   + iApply (IH ltac:(lia) with "Hauth Hdeps Hrest Hs1").
   + iDestruct (states_l_publicly_linked_lookup with "Hauth Hl1") as %Hpl.
     have Hm1 : m !! tsub = Some (PublicLink t'sub) by rewrite Hagree; last lia.
@@ -99,7 +99,7 @@ elim: Hpath Hle => [t'base1 t'1 Himm Hle | t'sub path1 t'base1 t'1 Himm Hpath1 I
 - iIntros "Hauth Hdeps [Hhold Hrest] %t #Hs".
   iDestruct (same_shape_immediate_subterm_r Himm with "Hs") as "[%tsub #Htsub]".
   have Hlt1 := is_immediate_subterm_lt Himm.
-  iDestruct (public_cases with "Htsub") as "[Hs1|[Hl1 _]]".
+  iDestruct (public_eq with "Htsub") as "(_ & _ & [Hs1|[Hl1 _]])".
   + iApply (IH ltac:(lia) with "Hauth Hdeps Hrest Hs1").
   + iDestruct (states_r_publicly_linked_lookup with "Hauth Hl1") as %Hpl.
     have Hm1 : m !! t'sub = Some (PublicLink tsub) by rewrite Hagree; last lia.
@@ -116,7 +116,7 @@ Qed.
 Proof.
 elim/term_lt_ind: t m => t IH m Hagree.
 iIntros "Hauth Hdeps" (st [Hst Hnotpub] t') "#Hpub".
-iDestruct (public_cases with "Hpub") as "[Hs|[Hl _]]"; last first.
+iDestruct (public_eq with "Hpub") as "(_ & _ & [Hs|[Hl _]])"; last first.
 { iDestruct (states_l_publicly_linked_lookup with "Hauth Hl") as %Hpl.
   by rewrite Hst in Hpl; case: Hpl Hnotpub => -> []. }
 have Hm : m !! t = Some st by rewrite Hagree.
@@ -159,7 +159,7 @@ Qed.
 Proof.
 elim/term_lt_ind: t' m => t' IH m Hagree.
 iIntros "Hauth Hdeps" (st [Hst Hnotpub] t) "#Hpub".
-iDestruct (public_cases with "Hpub") as "[Hs|[Hl _]]"; last first.
+iDestruct (public_eq with "Hpub") as "(_ & _ & [Hs|[Hl _]])"; last first.
 { iDestruct (states_r_publicly_linked_lookup with "Hauth Hl") as %Hpl.
   by rewrite Hst in Hpl; case: Hpl Hnotpub => -> []. }
 have Hm : m !! t' = Some st by rewrite Hagree.
@@ -463,8 +463,8 @@ Section PartBij.
   (same_shape public t t1' ∧ same_shape public t t2').
 Proof.
 iIntros "Hstates #Hconsistent_l Hdeps #H1 #H2".
-iDestruct (public_cases with "H1") as "[Hs1|(Hl1 & [Hk1|[Ho1 _]])]";
-iDestruct (public_cases with "H2") as "[Hs2|(Hl2 & [Hk2|[Ho2 _]])]";
+iDestruct (public_eq with "H1") as "(_ & _ & [Hs1|(Hl1 & [Hk1|[Ho1 _]])])";
+iDestruct (public_eq with "H2") as "(_ & _ & [Hs2|(Hl2 & [Hk2|[Ho2 _]])])";
   try (iLeft; by iApply (publicly_linked_agree_l with "Hl1 Hl2")).
 - iRight. by iSplit.
 - iRight. iSplit; first done.
@@ -485,8 +485,8 @@ Qed.
   (same_shape public t1 t' ∧ same_shape public t2 t').
 Proof.
 iIntros "Hstates #Hconsistent_l Hdeps #H1 #H2".
-iDestruct (public_cases with "H1") as "[Hs1|(Hl1 & [Hk1|[_ Ho1]])]";
-iDestruct (public_cases with "H2") as "[Hs2|(Hl2 & [Hk2|[_ Ho2]])]";
+iDestruct (public_eq with "H1") as "(_ & _ & [Hs1|(Hl1 & [Hk1|[_ Ho1]])])";
+iDestruct (public_eq with "H2") as "(_ & _ & [Hs2|(Hl2 & [Hk2|[_ Ho2]])])";
   try (iLeft; by iApply (publicly_linked_agree_r with "Hl1 Hl2")).
 - iRight. by iSplit.
 - iRight. iSplit; first done.

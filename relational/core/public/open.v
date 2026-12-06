@@ -337,7 +337,8 @@ Proof.
 move=> HE. case: k k' => [s] [s'].
 rewrite [term_of_senc_key]unlock /=.
 iIntros "#Hctx #Hs #Hs' #Ht".
-iDestruct (public_cases with "Ht") as "[Hsh|[Hl _]]"; last by iModIntro; iIntros.
+iDestruct (public_eq with "Ht") as "(_ & _ & [Hsh|[Hl _]])";
+  last by iModIntro; iIntros.
 case eL: (Spec.open (TKey SEnc s) t) => [u|].
 { move/Spec.open_senc_Some: (eL) => ?; subst t.
   case: t' => [?|? ?|?|? ?|k1 u1|?|? ? ?]; iSimpl in "Hsh"; try by iDestruct "Hsh" as "[]".

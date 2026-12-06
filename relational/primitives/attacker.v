@@ -91,7 +91,7 @@ case: t => [n|t1 t2|a|kt s|k b|s|pt wf nf].
 all: try (
   iAssert ⌜Spec.untuple t' = None⌝%I as %->;
   [ case: t' => //= t1' t2';
-    by iDestruct "Ht" as "(_ & _ & [[]|(_ & [[]|[_ []]])])"
+    by iDestruct (public_term_TPair with "Ht") as %(? & ? & [=])
   | iExists #(), #(); iLeft; by do 2 (iSplit; first done) ]).
 iDestruct (public_TPair_term with "Ht") as %(t1' & t2' & ->).
 rewrite public_TPair. iDestruct "Ht" as "[H1 H2]".

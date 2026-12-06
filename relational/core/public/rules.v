@@ -27,19 +27,12 @@ Implicit Types P : term -> term -> iProp.
 
 Lemma public_minted t t' :
   PUB⟨t, t'⟩ ⊢ minted t ∗ minted_spec t'.
-Proof. case: t => *; iIntros "(#? & #? & _)"; by iFrame "#". Qed.
-
-Lemma public_cases t t' :
-  PUB⟨t, t'⟩ ⊢
-  same_shape public t t' ∨
-  (publicly_linked t t' ∧
-   (linked_shape public t t' ∨ (opaque_l t ∧ opaque_r t'))).
-Proof. case: t => *; by iIntros "(_ & _ & ?)". Qed.
+Proof. rewrite public_eq. iIntros "(#? & #? & _)". by iFrame "#". Qed.
 
 Lemma public_TInt n n' :
   PUB⟨TInt n, TInt n'⟩ ⊣⊢ ⌜n = n'⌝.
 Proof.
-rewrite /= minted_TInt minted_spec_TInt. iSplit.
+rewrite public_eq /= minted_TInt minted_spec_TInt. iSplit.
 - by iIntros "(_ & _ & [?|(_ & [[]|[[] _]])])".
 - iIntros "->". do 2 (iSplit; first done). by iLeft.
 Qed.
@@ -47,7 +40,7 @@ Qed.
 Lemma public_TInt_term n (t' : term) :
   PUB⟨TInt n, t'⟩ ⊢ ⌜t' = TInt n⌝.
 Proof.
-case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
 by iDestruct "H" as %->.
 Qed.
@@ -55,7 +48,7 @@ Qed.
 Lemma public_term_TInt (t : term) n :
   PUB⟨t, TInt n⟩ ⊢ ⌜t = TInt n⌝.
 Proof.
-case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 by iDestruct "H" as %->.
 Qed.
@@ -64,7 +57,7 @@ Lemma public_TPair t1 t2 t1' t2' :
   PUB⟨TPair t1 t2, TPair t1' t2'⟩ ⊣⊢
   PUB⟨t1, t1'⟩ ∧ PUB⟨t2, t2'⟩.
 Proof.
-rewrite /= minted_TPair minted_spec_TPair. iSplit.
+rewrite public_eq /= minted_TPair minted_spec_TPair. iSplit.
 - by iIntros "(_ & _ & [?|(_ & [[]|[[] _]])])".
 - iIntros "#[H1 H2]".
   iPoseProof (public_minted with "H1") as "[? ?]".
@@ -76,7 +69,7 @@ Lemma public_TPair_term t1 t2 (t' : term) :
   PUB⟨TPair t1 t2, t'⟩ ⊢
   ∃ t1' t2', ⌜t' = TPair t1' t2'⌝.
 Proof.
-case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
 by iExists _, _.
 Qed.
@@ -85,7 +78,7 @@ Lemma public_term_TPair (t : term) t1' t2' :
   PUB⟨t, TPair t1' t2'⟩ ⊢
   ∃ t1 t2, ⌜t = TPair t1 t2⌝.
 Proof.
-case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 by iExists _, _.
 Qed.
@@ -95,7 +88,7 @@ Lemma public_TNonce a a' :
   minted (TNonce a) ∧ minted_spec (TNonce a') ∧
   publicly_linked (TNonce a) (TNonce a').
 Proof.
-rewrite /=. iSplit.
+rewrite public_eq /=. iSplit.
 - iIntros "#(? & ? & [[]|[? _]])". by do 2 (iSplit; first done).
 - iIntros "#(? & ? & ?)". do 2 (iSplit; first done).
   iRight. iSplit; first done. iRight. by iSplit.
@@ -103,11 +96,11 @@ Qed.
 
 Lemma public_TNonce_term a (t' : term) :
   PUB⟨TNonce a, t'⟩ ⊢ publicly_linked (TNonce a) t'.
-Proof. rewrite /=. by iIntros "(_ & _ & [[]|[? _]])". Qed.
+Proof. rewrite public_eq /=. by iIntros "(_ & _ & [[]|[? _]])". Qed.
 
 Lemma public_term_TNonce (t : term) a' :
   PUB⟨t, TNonce a'⟩ ⊢ publicly_linked t (TNonce a').
-Proof. case: t => /= *; by iIntros "(_ & _ & [[]|[? _]])". Qed.
+Proof. case: t => *; rewrite public_eq /=; by iIntros "(_ & _ & [[]|[? _]])". Qed.
 
 Lemma public_nonce t t' :
   is_nonce t → is_nonce t' →
@@ -135,20 +128,20 @@ Lemma public_TKey kt kt' t t' :
     end)).
 Proof.
 iSplit.
-- iIntros "#H". iEval (rewrite /= minted_TKey minted_spec_TKey) in "H".
+- iIntros "#H". iEval (rewrite public_eq /= minted_TKey minted_spec_TKey) in "H".
   iDestruct "H" as "#(? & ? & [[-> H]|(? & [(-> & ? & Hpk)|[[] _]])])"; iSplit; try done.
   + by iLeft.
   + iRight. do 4 (iSplit; first done).
     iRevert "Hpk". case: kt'; iIntros "#Hpk"; try done;
-      iEval (rewrite /= minted_TKey minted_spec_TKey); do 2 (iSplit; try done);
+      iEval (rewrite public_eq /= minted_TKey minted_spec_TKey); do 2 (iSplit; try done);
       iRight; iSplit; try done; iLeft; iSplit; try done; by iFrame "#".
-- iIntros "#(-> & [H|(? & ? & ? & ? & Hpk)])"; iEval (rewrite /= minted_TKey minted_spec_TKey).
+- iIntros "#(-> & [H|(? & ? & ? & ? & Hpk)])"; iEval (rewrite public_eq /= minted_TKey minted_spec_TKey).
   + iPoseProof (public_minted with "H") as "[? ?]".
     do 2 (iSplit; first done). iLeft. by iSplit.
   + do 2 (iSplit; first done).
     iRevert "Hpk". case: kt'; iIntros "#Hpk";
       try (iRight; iSplit; first done; iLeft; iSplit; first done; by iFrame "#");
-      iEval (rewrite /=) in "Hpk";
+      iEval (rewrite public_eq /=) in "Hpk";
       iDestruct "Hpk" as "(_ & _ & [[_ ?]|(? & [_|[[] _]])])";
       [ iLeft; by iSplit
       | iRight; iSplit; first done; iLeft; iSplit; first done; by iFrame "#"
@@ -159,7 +152,7 @@ Qed.
 Lemma public_TKey_term kt t (t' : term) :
   PUB⟨TKey kt t, t'⟩ ⊢ ∃ t1', ⌜t' = TKey kt t1'⌝.
 Proof.
-case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists _.
 Qed.
@@ -167,7 +160,7 @@ Qed.
 Lemma public_term_TKey (t : term) kt' t' :
   PUB⟨t, TKey kt' t'⟩ ⊢ ∃ t1, ⌜t = TKey kt' t1⌝.
 Proof.
-case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists _.
 Qed.
@@ -214,7 +207,7 @@ Lemma public_THash t t' :
   (minted t ∧ minted_spec t' ∧
    publicly_linked (THash t) (THash t') ∧ linked t t').
 Proof.
-rewrite /= minted_THash minted_spec_THash. iSplit.
+rewrite public_eq /= minted_THash minted_spec_THash. iSplit.
 - iIntros "#(? & ? & [?|(? & [?|[? ?]])])".
   + by iLeft.
   + iRight. by iFrame "#".
@@ -231,7 +224,7 @@ Lemma public_THash_term t (t' : term) :
   (∃ t1', ⌜t' = THash t1'⌝) ∨
   (publicly_linked (THash t) t' ∧ secret_in_l t ∧ opaque_r t').
 Proof.
-case: t' => /= *; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
   try (by iDestruct "H" as "[]"); try (by iRight; iFrame).
 all: iLeft; by iExists _.
 Qed.
@@ -241,7 +234,7 @@ Lemma public_term_THash (t : term) t' :
   (∃ t1, ⌜t = THash t1⌝) ∨
   (publicly_linked t (THash t') ∧ opaque_l t ∧ secret_in_r t').
 Proof.
-case: t => /= *; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
   try (by iDestruct "H" as "[]"); try (by iRight; iFrame).
 all: iLeft; by iExists _.
 Qed.
@@ -338,6 +331,7 @@ elim/term_ind': m m' => [n|a _ b IH|a|kt k _|k _ t _|t _|pt wf nf] m'; iIntros "
      case: n => [|p|p] /=; [iEmpIntro | by iPureIntro..]. }
 all: case e: (Spec.to_list m') => [ts'|] //; move/Spec.to_listK: e => ->.
 all: case: ts' => [|t' ts']; rewrite [Spec.of_list]unlock /=.
+all: iEval (rewrite public_eq /=) in "Hm".
 all: by iDestruct "Hm" as "(_ & _ & [[]|(_ & [[]|[_ []]])])".
 Qed.
 
@@ -381,7 +375,7 @@ Lemma public_adec_key_term (k : aenc_key) (t' : term) :
   ∃ (k' : aenc_key), ⌜t' = k'⌝.
 Proof.
 rewrite [term_of_aenc_key]unlock /=.
-case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[<- _]"; by iExists (AEncKey _).
 Qed.
@@ -391,7 +385,7 @@ Lemma public_term_adec_key (t : term) (k' : aenc_key) :
   ∃ (k : aenc_key), ⌜t = k⌝.
 Proof.
 rewrite [term_of_aenc_key]unlock /=.
-case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists (AEncKey _).
 Qed.
@@ -422,7 +416,7 @@ Lemma public_aenc_key_term (sk : aenc_key) (t' : term) :
   ∃ (sk' : aenc_key), ⌜t' = Spec.pkey sk'⌝.
 Proof.
 rewrite /Spec.pkey [term_of_aenc_key]unlock /=.
-case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[<- _]"; by iExists (AEncKey _).
 Qed.
@@ -432,7 +426,7 @@ Lemma public_term_aenc_key (t : term) (sk' : aenc_key) :
   ∃ (sk : aenc_key), ⌜t = Spec.pkey sk⌝.
 Proof.
 rewrite /Spec.pkey [term_of_aenc_key]unlock /=.
-case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists (AEncKey _).
 Qed.
@@ -456,7 +450,7 @@ Lemma public_TSeal k k' t t' :
     (opaque_l (TSeal k t) ∧ opaque_r (TSeal k' t')))).
 Proof.
 iSplit.
-- iIntros "#H". iEval (rewrite /=) in "H".
+- iIntros "#H". iEval (rewrite public_eq /=) in "H".
   iDestruct "H" as "#(mk & mk' & [?|(? & [[? #Hbox]|?])])"; first by iLeft.
   + iRight. do 3 (iSplit; first done). iLeft. iSplit; first done. iModIntro.
     case: k => [n|a b|a|kt k1|k b|s|pt wf nf]; try done.
@@ -468,7 +462,7 @@ iSplit.
     iApply public_TKey. iSplit; first done.
     iDestruct "Hv" as "[?|[? ?]]"; [by iLeft | iRight; by iFrame "#"].
   + iRight. do 3 (iSplit; first done). by iRight.
-- iIntros "#[[H1 H2]|(mk & mk' & Hl & [[? #Hbox]|Ho])]"; iEval (rewrite /=).
+- iIntros "#[[H1 H2]|(mk & mk' & Hl & [[? #Hbox]|Ho])]"; iEval (rewrite public_eq /=).
   + iPoseProof (public_minted with "H1") as "[? ?]".
     iPoseProof (public_minted with "H2") as "[? ?]".
     rewrite minted_TSeal minted_spec_TSeal.
@@ -491,7 +485,7 @@ Lemma public_TSeal_term k t (t' : term) :
   (∃ k' t1', ⌜t' = TSeal k' t1'⌝) ∨
   (publicly_linked (TSeal k t) t' ∧ opaque_l (TSeal k t) ∧ opaque_r t').
 Proof.
-case: t' => /= *; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
+case: t' => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
   try (by iDestruct "H" as "[]"); try (by iRight; iFrame).
 all: iLeft; by iExists _, _.
 Qed.
@@ -501,7 +495,7 @@ Lemma public_term_TSeal (t : term) k' t' :
   (∃ k t1, ⌜t = TSeal k t1⌝) ∨
   (publicly_linked t (TSeal k' t') ∧ opaque_l t ∧ opaque_r (TSeal k' t')).
 Proof.
-case: t => /= *; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
+case: t => *; rewrite public_eq /=; iIntros "(_ & _ & [H|(? & [H|[? ?]])])";
   try (by iDestruct "H" as "[]"); try (by iRight; iFrame).
 all: iLeft; by iExists _, _.
 Qed.
