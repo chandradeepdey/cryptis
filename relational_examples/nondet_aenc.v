@@ -260,9 +260,9 @@ iAssert (minted_spec (Spec.pkey sk')) as "#mint_pk'"; first by rewrite minted_sp
 iAssert (minted tg) as "#mint_tg"; first by rewrite /tg minted_tag /pl minted_TPair; iSplit.
 iAssert (minted_spec tg') as "#mint_tg'";
   first by rewrite /tg' minted_spec_tag /pl' minted_spec_TPair; iSplit.
-iMod (not_publicly_linked_deposit_l_intro with "chain holds_p") as "[dep #rec]".
-iMod (not_publicly_linked_deposit_r_intro with "chain' holds_p'") as "[dep' #rec']".
-iMod (linked_extend (E:=E) tg tg' HE with "ctx dep dep' st_p st_p'")
+iMod (holds_meta_l_set _ [TPair n m] n with "holds_p") as "#rec".
+iMod (holds_meta_r_set _ [TPair n' m'] n' with "holds_p'") as "#rec'".
+iMod (linked_extend (E:=E) tg tg' _ _ _ _ HE with "ctx chain rec chain' rec' st_p st_p'")
   as "(#link_tg & pend & pend')".
 iMod (public_seal_held (t:=tg) (t':=tg') (Ek:=↑seal_namespace tg)
         (Ek':=↑seal_namespace tg') (Spec.pkey sk) (Spec.pkey sk') HE ltac:(done) ltac:(done)
@@ -273,10 +273,10 @@ iMod (public_seal_held (t:=tg) (t':=tg') (Ek:=↑seal_namespace tg)
   iSplit; first by iSplit. iSplit; first by iSplit. iSplit; first done.
   iLeft. iSplit; first by iApply publicly_linked_linked.
   rewrite !Spec.aenc_key_pkey. iModIntro. by iRight. }
-{ rewrite !Spec.aenc_key_pkey /publicly_linked_deposit_l /=. iRight. iFrame.
+{ rewrite !Spec.aenc_key_pkey /publicly_linked_in_l_deposit /=. iRight. iFrame.
   iDestruct "link_sk" as "[Hl _]". rewrite [term_of_aenc_key]unlock.
   case: (sk) => s /=. by iExists _. }
-{ rewrite !Spec.aenc_key_pkey /publicly_linked_deposit_r /=. iRight. iFrame.
+{ rewrite !Spec.aenc_key_pkey /publicly_linked_in_r_deposit /=. iRight. iFrame.
   iDestruct "link_sk" as "[_ Hl]". rewrite [term_of_aenc_key]unlock.
   case: (sk') => s' /=. by iExists _. }
 iModIntro. iFrame "#". iSplitL "pend held_p st_n rest_n rel"; by iFrame "∗#%".
@@ -315,8 +315,8 @@ iMod (public_lock_PublicLink_base (t:=tg) (t':=tg') [pl] (TNonce a) [pl'] (TNonc
         ltac:(rewrite Htg /=; tauto) ltac:(rewrite Htg' /=; tauto) with
   "ctx rec rec' pub_tg pub_n [] [] held held' pend pend' [] [] [rest_n] [rest_n'] st_n st_n'")
   as "(#link_tg & #link_n & _ & _)".
-{ by rewrite /publicly_linked_deposit_l /tg [Spec.tag]unlock. }
-{ by rewrite /publicly_linked_deposit_r /tg' [Spec.tag]unlock. }
+{ by rewrite /publicly_linked_in_l_deposit /tg [Spec.tag]unlock. }
+{ by rewrite /publicly_linked_in_r_deposit /tg' [Spec.tag]unlock. }
 { done. }
 { done. }
 { iIntros "hold". rewrite /not_held_back_l /holds_back_l /=.

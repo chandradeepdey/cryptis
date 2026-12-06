@@ -1,131 +1,31 @@
-(** * Ghost state for [PUB]
+(** * Lemmas about the ghost state of [PUB]
 
-- [Tokens]: per-term tokens and metadata records.  For a ciphertext, the
-  invariant keeps these on its key, so whoever holds the key's tokens
-  controls how its ciphertexts are treated; for any other term, it keeps
-  them on the term itself.
-- [States]: the authoritative state maps for both runs, and the persistent
-  fragments recording whether two terms are linked, publicly linked, or
-  secret. *)
+- [TokenLemmas]: splitting the tokens and setting the records.
+- [StateLemmas]: how the fragments relate to each other and to the state
+  maps. *)
 
 From iris.algebra Require Import gmap gset.
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
-From cryptis.hyper.core Require Import term_meta_spec.
-From cryptis.hyper.core.public Require Import state.
+From cryptis.hyper.core Require Import minted_spec term_meta_spec.
+From cryptis.hyper.core.public Require Import state base.
 Import State.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
 
-Abbreviation hypercryptisN := (cryptisN.@"hyper").
-Abbreviation sealN := (hypercryptisN.@"seal").
-Abbreviation termN := (hypercryptisN.@"term").
-Abbreviation key_heldN := (hypercryptisN.@"key_held").
-
-Class publicGpreS Σ := PublicGPreS {
-  #[local] publicGpreS_states :: inG Σ (authUR (gmapUR term (authUR (optionUR stateR))));
-  #[local] publicGpreS_term_meta :: term_metaGpreS Σ;
-}.
-
-Class publicGS Σ := PublicGS {
-  #[global] public_states_inG :: inG Σ (authUR (gmapUR term (authUR (optionUR stateR))));
-  #[global] public_term_meta_inG :: term_metaGS Σ;
-  #[global] public_term_meta_spec_inG :: term_meta_specGS Σ;
-  public_states_l : gname;
-  public_states_r : gname;
-}.
-
-Definition publicΣ : gFunctors :=
-  #[GFunctor (authUR (gmapUR term (authUR (optionUR stateR))));
-    term_metaΣ].
-
-#[global] Instance subG_publicGpreS Σ : subG publicΣ Σ → publicGpreS Σ.
-Proof. solve_inG. Qed.
-
-Section PublicStates.
+Section Public.
 
 Context `{!relocG Σ, !publicGS Σ}.
 
 Abbreviation iProp := (iProp Σ).
-Abbreviation iPropO := (iPropO Σ).
 
 Implicit Types t tsub tsup tbase t'sub t'sup t'base : term.
 Implicit Types st : state.
 Implicit Types states_l states_r : gmap term state.
-Implicit Types P : term -> term -> iProp.
 
-Section Tokens.
-
-Definition seal_namespace (t : term) : namespace := sealN.@t.
-
-Definition home_of_term t : term * namespace :=
-  match t with
-  | TSeal k t1 => (k, seal_namespace t1)
-  | _ => (t, termN)
-  end.
-
-Definition public_token_l t : iProp := term_token (home_of_term t).1 (↑(home_of_term t).2).
-Definition public_token_r t' : iProp := term_token_spec (home_of_term t').1 (↑(home_of_term t').2).
-
-Definition states_token_l t : iProp :=
-  term_token (home_of_term t).1 (↑(home_of_term t).2.@"states").
-Definition states_token_r t' : iProp :=
-  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"states").
-
-Definition states_meta_l t : iProp :=
-  term_meta (home_of_term t).1 ((home_of_term t).2.@"states") ().
-Definition states_meta_r t' : iProp :=
-  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"states") ().
-
-Definition holds_token_l t : iProp :=
-  term_token (home_of_term t).1 (↑(home_of_term t).2.@"holds").
-Definition holds_token_r t' : iProp :=
-  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"holds").
-
-Definition holds_meta_l t (path : list term) tbase : iProp :=
-  term_meta (home_of_term t).1 ((home_of_term t).2.@"holds") (path, tbase).
-Definition holds_meta_r t' (path : list term) t'base : iProp :=
-  term_meta_spec (home_of_term t').1 ((home_of_term t').2.@"holds") (path, t'base).
-
-Definition not_held_back_l t : iProp :=
-  term_token (home_of_term t).1 (↑(home_of_term t).2.@"held").
-Definition not_held_back_r t' : iProp :=
-  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"held").
-
-Definition holds_back_l t tsub : iProp :=
-  term_token (home_of_term tsub).1 (↑(home_of_term tsub).2.@"held".@t).
-Definition holds_back_r t' t'sub : iProp :=
-  term_token_spec (home_of_term t'sub).1 (↑(home_of_term t'sub).2.@"held".@t').
-
-Definition never_sealed_under_l k E : iProp := term_token k E.
-Definition never_sealed_under_r k' E' : iProp := term_token_spec k' E'.
-
-Definition key_not_held_back_l k : iProp := term_token k (↑key_heldN).
-Definition key_not_held_back_r k' : iProp := term_token_spec k' (↑key_heldN).
-
-Definition holds_back_key_l t k : iProp := term_token k (↑key_heldN.@t).
-Definition holds_back_key_r t' k' : iProp := term_token_spec k' (↑key_heldN.@t').
-
-Definition seal_release_l t : iProp :=
-  term_token (home_of_term t).1 (↑(home_of_term t).2.@"release").
-Definition seal_release_r t' : iProp :=
-  term_token_spec (home_of_term t').1 (↑(home_of_term t').2.@"release").
-
-#[global] Instance states_meta_l_persistent t : Persistent (states_meta_l t).
-Proof. apply _. Qed.
-
-#[global] Instance states_meta_r_persistent t' : Persistent (states_meta_r t').
-Proof. apply _. Qed.
-
-#[global] Instance holds_meta_l_persistent t path tbase :
-  Persistent (holds_meta_l t path tbase).
-Proof. apply _. Qed.
-
-#[global] Instance holds_meta_r_persistent t' path t'base :
-  Persistent (holds_meta_r t' path t'base).
-Proof. apply _. Qed.
+Section TokenLemmas.
 
 Lemma public_token_l_split t :
   public_token_l t ⊢
@@ -257,83 +157,9 @@ move=> sub'. rewrite /never_sealed_under_r /public_token_r /=.
 by rewrite (term_token_spec_difference k' _ E').
 Qed.
 
-End Tokens.
+End TokenLemmas.
 
-Section States.
-
-Definition states_auth_l states_l : iProp :=
-  own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) ∗
-  [∗ map] t ↦ st ∈ states_l, match st with
-                            | Pending _ => own public_states_l (◯ {[ t := ●{#1/2} Some st ]})
-                            | _ => emp
-                            end.
-
-Definition states_auth_r states_r : iProp :=
-  own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) ∗
-  [∗ map] t' ↦ st ∈ states_r, match st with
-                            | Pending _ => own public_states_r (◯ {[ t' := ●{#1/2} Some st ]})
-                            | _ => emp
-                            end.
-
-Definition states_inv states_l states_r : iProp :=
-  states_auth_l states_l ∗
-  states_auth_r states_r ∗
-  ([∗ set] t ∈ dom states_l, states_meta_l t) ∗
-  ([∗ set] t' ∈ dom states_r, states_meta_r t').
-
-Definition pending_in_l t t' : iProp :=
-  own public_states_l (◯ {[ t := ●{#1/2} Some (Pending t') ]}).
-
-Definition pending_in_r t t' : iProp :=
-  own public_states_r (◯ {[ t' := ●{#1/2} Some (Pending t) ]}).
-
-Definition linked_in_l t t' : iProp :=
-  own public_states_l (◯ {[ t := ◯ Some (Pending t') ]}).
-
-Definition linked_in_r t t' : iProp :=
-  own public_states_r (◯ {[ t' := ◯ Some (Pending t) ]}).
-
-Definition linked t t' : iProp :=
-  linked_in_l t t' ∧ linked_in_r t t'.
-
-Definition publicly_linked_in_l t t' : iProp :=
-  own public_states_l (◯ {[ t := ◯ Some (PublicLink t') ]}).
-
-Definition publicly_linked_in_r t t' : iProp :=
-  own public_states_r (◯ {[ t' := ◯ Some (PublicLink t) ]}).
-
-Definition publicly_linked t t' : iProp :=
-  publicly_linked_in_l t t' ∧ publicly_linked_in_r t t'.
-
-Definition secret_in_l t : iProp :=
-  own public_states_l (◯ {[ t := ◯ Some Secret ]}).
-
-Definition secret_in_r t' : iProp :=
-  own public_states_r (◯ {[ t' := ◯ Some Secret ]}).
-
-#[global] Instance linked_in_l_persistent t t' : Persistent (linked_in_l t t').
-Proof. apply _. Qed.
-
-#[global] Instance linked_in_r_persistent t t' : Persistent (linked_in_r t t').
-Proof. apply _. Qed.
-
-#[global] Instance linked_persistent t t' : Persistent (linked t t').
-Proof. apply _. Qed.
-
-#[global] Instance publicly_linked_in_l_persistent t t' : Persistent (publicly_linked_in_l t t').
-Proof. apply _. Qed.
-
-#[global] Instance publicly_linked_in_r_persistent t t' : Persistent (publicly_linked_in_r t t').
-Proof. apply _. Qed.
-
-#[global] Instance publicly_linked_persistent t t' : Persistent (publicly_linked t t').
-Proof. apply _. Qed.
-
-#[global] Instance secret_in_l_persistent t : Persistent (secret_in_l t).
-Proof. apply _. Qed.
-
-#[global] Instance secret_in_r_persistent t' : Persistent (secret_in_r t').
-Proof. apply _. Qed.
+Section StateLemmas.
 
 Lemma publicly_linked_in_l_linked_in_l t t' :
   publicly_linked_in_l t t' -∗ linked_in_l t t'.
@@ -379,24 +205,24 @@ iIntros "#[H1 H2]". iSplit.
 Qed.
 
 Lemma states_l_fresh states_l t :
-  ([∗ set] t ∈ dom states_l, states_meta_l t) -∗
+  states_l_deposit states_l -∗
   states_token_l t -∗
   ⌜states_l !! t = None⌝.
 Proof.
-iIntros "Hmeta Htt".
+iIntros "Hdeposit Htt".
 destruct (states_l !! t) eqn:Heq; last done.
-iDestruct (big_sepS_elem_of _ _ t with "Hmeta") as "Hmeta_t"; first by apply elem_of_dom.
+iDestruct (big_sepM_lookup _ _ _ _ Heq with "Hdeposit") as "[Hmeta_t _]".
 by iDestruct (states_token_l_meta_l with "Htt Hmeta_t") as "[]".
 Qed.
 
 Lemma states_r_fresh states_r t' :
-  ([∗ set] t' ∈ dom states_r, states_meta_r t') -∗
+  states_r_deposit states_r -∗
   states_token_r t' -∗
   ⌜states_r !! t' = None⌝.
 Proof.
-iIntros "Hmeta Htts".
+iIntros "Hdeposit Htts".
 destruct (states_r !! t') eqn:Heq; last done.
-iDestruct (big_sepS_elem_of _ _ t' with "Hmeta") as "Hmeta_t"; first by apply elem_of_dom.
+iDestruct (big_sepM_lookup _ _ _ _ Heq with "Hdeposit") as "[Hmeta_t _]".
 by iDestruct (states_token_r_meta_r with "Htts Hmeta_t") as "[]".
 Qed.
 
@@ -660,6 +486,6 @@ iIntros "[_ H1] [_ H2]".
 by iApply (publicly_linked_in_r_agree with "H1 H2").
 Qed.
 
-End States.
+End StateLemmas.
 
-End PublicStates.
+End Public.

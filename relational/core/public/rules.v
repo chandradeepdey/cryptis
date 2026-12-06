@@ -6,7 +6,7 @@ lists, sealed terms, and encryption. *)
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
 From cryptis.hyper.core Require Import minted_spec term_meta_spec.
-From cryptis.hyper.core.public Require Import state states base.
+From cryptis.hyper.core.public Require Import state base lemmas.
 Import State.
 
 Set Implicit Arguments.

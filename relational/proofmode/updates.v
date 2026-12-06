@@ -5,8 +5,11 @@
   - [holds_back_chain_secret_l] and [holds_back_chain_nonce_l] build the
     chain that keeps a term hidden, from the tokens of the parts on the
     chain down to a secret term or a nonce.
-  - [public_secret_nonce_l] makes a nonce secret, and [public_secret_step_l]
-    a term built on a secret one.
+  - [public_secret_nonce_l] makes a nonce secret, [public_secret_chain_l] a
+    term hidden by a chain, after recording the chain on the term's token,
+    and [public_secret_step_l] a term built on a secret one, such as a key
+    on its seed: [is_immediate_subterm_aenc_key] and
+    [is_immediate_subterm_sign_key].
   - [public_link] links two terms hidden by chains, after recording the
     chains on the terms' tokens.
   - [public_publish] makes two terms public and related.  [public_seal] does
@@ -128,6 +131,28 @@ iDestruct (public_token_r_split with "tok") as "(states & _ & _)".
 iApply (public_secret_r _ HE with "ctx [] states"). by iLeft.
 Qed.
 
+Lemma is_immediate_subterm_aenc_key (sk : aenc_key) :
+  is_immediate_subterm (seed_of_aenc_key sk) sk.
+Proof. rewrite [term_of_aenc_key]unlock. exact: SubtermKey. Qed.
+
+Lemma is_immediate_subterm_sign_key (sk : sign_key) :
+  is_immediate_subterm (seed_of_sign_key sk) sk.
+Proof. rewrite [term_of_sign_key]unlock. exact: SubtermKey. Qed.
+
+Lemma public_secret_chain_l E {t path tbase} :
+  ↑cryptisN ⊆ E →
+  hypercryptis_ctx -∗
+  holds_back_chain_l t path tbase -∗
+  public_token_l t ={E}=∗
+  secret_in_l t.
+Proof.
+iIntros (HE) "#ctx chain tok".
+iDestruct (public_token_l_split with "tok") as "(states & holds & _)".
+iMod (holds_meta_l_set _ path tbase with "holds") as "#meta".
+iApply (public_secret_l _ HE with "ctx [chain] states").
+iRight. iExists path, tbase. by iFrame "chain meta".
+Qed.
+
 Lemma public_secret_step_l E t tsup :
   is_immediate_subterm t tsup →
   ↑cryptisN ⊆ E →
@@ -137,10 +162,22 @@ Lemma public_secret_step_l E t tsup :
   secret_in_l tsup.
 Proof.
 iIntros (Hsup HE) "#ctx #sec tok".
-iDestruct (public_token_l_split with "tok") as "(states & holds & _)".
-iMod (not_publicly_linked_deposit_l_intro with "[] holds") as "[dep _]".
-{ iApply (holds_back_chain_secret_l (SubtermPathOne Hsup) with "[] sec") => //. }
-iApply (public_secret_l _ HE with "ctx dep states").
+iApply (public_secret_chain_l HE with "ctx [] tok").
+by iApply (holds_back_chain_secret_l (SubtermPathOne Hsup) with "[] sec").
+Qed.
+
+Lemma public_secret_chain_r E {t' path t'base} :
+  ↑cryptisN ⊆ E →
+  hypercryptis_ctx -∗
+  holds_back_chain_r t' path t'base -∗
+  public_token_r t' ={E}=∗
+  secret_in_r t'.
+Proof.
+iIntros (HE) "#ctx chain tok".
+iDestruct (public_token_r_split with "tok") as "(states & holds & _)".
+iMod (holds_meta_r_set _ path t'base with "holds") as "#meta".
+iApply (public_secret_r _ HE with "ctx [chain] states").
+iRight. iExists path, t'base. by iFrame "chain meta".
 Qed.
 
 Lemma public_secret_step_r E t' t'sup :
@@ -152,10 +189,8 @@ Lemma public_secret_step_r E t' t'sup :
   secret_in_r t'sup.
 Proof.
 iIntros (Hsup HE) "#ctx #sec tok".
-iDestruct (public_token_r_split with "tok") as "(states & holds & _)".
-iMod (not_publicly_linked_deposit_r_intro with "[] holds") as "[dep _]".
-{ iApply (holds_back_chain_secret_r (SubtermPathOne Hsup) with "[] sec") => //. }
-iApply (public_secret_r _ HE with "ctx dep states").
+iApply (public_secret_chain_r HE with "ctx [] tok").
+by iApply (holds_back_chain_secret_r (SubtermPathOne Hsup) with "[] sec").
 Qed.
 
 Lemma public_link E {t t' path tbase path' t'base} :
@@ -170,17 +205,18 @@ Proof.
 iIntros (HE) "#ctx chain chain' tok tok'".
 iDestruct (public_token_l_split with "tok") as "(states & holds & _)".
 iDestruct (public_token_r_split with "tok'") as "(states' & holds' & _)".
-iMod (not_publicly_linked_deposit_l_intro with "chain holds") as "[dep _]".
-iMod (not_publicly_linked_deposit_r_intro with "chain' holds'") as "[dep' _]".
-by iMod (linked_extend t t' HE with "ctx dep dep' states states'") as "($ & _ & _)".
+iMod (holds_meta_l_set _ path tbase with "holds") as "#meta".
+iMod (holds_meta_r_set _ path' t'base with "holds'") as "#meta'".
+by iMod (linked_extend _ _ _ _ _ _ HE
+           with "ctx chain meta chain' meta' states states'") as "($ & _ & _)".
 Qed.
 
 Lemma public_publish E {t t'} :
   ↑cryptisN ⊆ E →
   hypercryptis_ctx -∗
   □ (publicly_linked t t' -∗ PUB⟨t, t'⟩) -∗
-  publicly_linked_deposit_l t t' -∗
-  publicly_linked_deposit_r t t' -∗
+  publicly_linked_in_l_deposit t t' -∗
+  publicly_linked_in_r_deposit t t' -∗
   public_token_l t -∗
   public_token_r t' ={E}=∗
   publicly_linked t t' ∗ PUB⟨t, t'⟩.
@@ -199,8 +235,8 @@ Lemma public_seal E k k' t t' Ek Ek' :
   hypercryptis_ctx -∗
   □ (publicly_linked (TSeal k t) (TSeal k' t') -∗ PUB⟨TSeal k t, TSeal k' t'⟩) -∗
   (seal_release_l (TSeal k t) -∗ seal_release_r (TSeal k' t') -∗
-   publicly_linked_deposit_l (TSeal k t) (TSeal k' t') ∗
-   publicly_linked_deposit_r (TSeal k t) (TSeal k' t')) -∗
+   publicly_linked_in_l_deposit (TSeal k t) (TSeal k' t') ∗
+   publicly_linked_in_r_deposit (TSeal k t) (TSeal k' t')) -∗
   never_sealed_under_l k Ek -∗
   never_sealed_under_r k' Ek' ={E}=∗
   publicly_linked (TSeal k t) (TSeal k' t') ∗
@@ -224,8 +260,8 @@ Lemma public_seal_held E k k' t t' Ek Ek' :
   ↑seal_namespace t' ⊆ Ek' →
   hypercryptis_ctx -∗
   □ (publicly_linked (TSeal k t) (TSeal k' t') -∗ PUB⟨TSeal k t, TSeal k' t'⟩) -∗
-  publicly_linked_deposit_l (TSeal k t) (TSeal k' t') -∗
-  publicly_linked_deposit_r (TSeal k t) (TSeal k' t') -∗
+  publicly_linked_in_l_deposit (TSeal k t) (TSeal k' t') -∗
+  publicly_linked_in_r_deposit (TSeal k t) (TSeal k' t') -∗
   never_sealed_under_l k Ek -∗
   never_sealed_under_r k' Ek' ={E}=∗
   publicly_linked (TSeal k t) (TSeal k' t') ∗

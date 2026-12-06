@@ -12,7 +12,7 @@ From iris.algebra Require Import gmap gset.
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
 From cryptis.hyper.core Require Import minted_spec term_meta_spec.
-From cryptis.hyper.core.public Require Import state states base rules.
+From cryptis.hyper.core.public Require Import state base lemmas rules.
 Import State.
 
 Set Implicit Arguments.
@@ -32,6 +32,24 @@ Implicit Types states_l states_r : gmap term state.
 Implicit Types P : term -> term -> iProp.
 
 Section Protection.
+
+Lemma is_immediate_subterm_lt tsub t :
+  is_immediate_subterm tsub t → tsize tsub < tsize t.
+Proof.
+case => *;
+  [ rewrite (tsize_eq (TPair _ _))
+  | rewrite (tsize_eq (TPair _ _))
+  | rewrite (tsize_eq (TKey _ _))
+  | rewrite (tsize_eq (TSeal _ _))
+  | rewrite (tsize_eq (TSeal _ _))
+  | rewrite (tsize_eq (THash _)) ]; lia.
+Qed.
+
+Lemma subterm_path_lt t path tbase :
+  subterm_path t path tbase → tsize tbase < tsize t.
+Proof.
+elim => [?? /is_immediate_subterm_lt // | ???? /is_immediate_subterm_lt ? _ ?]; lia.
+Qed.
 
 #[local] Lemma same_shape_immediate_subterm_l {t1 t t'} :
   is_immediate_subterm t1 t →
@@ -80,7 +98,7 @@ elim: Hpath Hle => [tbase1 t1 Himm Hle | tsub path1 tbase1 t1 Himm Hpath1 IH Hle
   + iApply (IH ltac:(lia) with "Hauth Hdeps Hrest Hs1").
   + iDestruct (states_l_publicly_linked_lookup with "Hauth Hl1") as %Hpl.
     have Hm1 : m !! tsub = Some (PublicLink t'sub) by rewrite Hagree; last lia.
-    iDestruct (big_sepM_lookup _ _ _ _ Hm1 with "Hdeps") as "[_ Hheld]".
+    iDestruct (big_sepM_lookup _ _ _ _ Hm1 with "Hdeps") as "[_ [Hheld _]]".
     by iDestruct (not_held_back_l_holds_back_l with "Hheld Hhold") as "[]".
 Qed.
 
@@ -103,7 +121,7 @@ elim: Hpath Hle => [t'base1 t'1 Himm Hle | t'sub path1 t'base1 t'1 Himm Hpath1 I
   + iApply (IH ltac:(lia) with "Hauth Hdeps Hrest Hs1").
   + iDestruct (states_r_publicly_linked_lookup with "Hauth Hl1") as %Hpl.
     have Hm1 : m !! t'sub = Some (PublicLink tsub) by rewrite Hagree; last lia.
-    iDestruct (big_sepM_lookup _ _ _ _ Hm1 with "Hdeps") as "[_ Hheld]".
+    iDestruct (big_sepM_lookup _ _ _ _ Hm1 with "Hdeps") as "[_ [Hheld _]]".
     by iDestruct (not_held_back_r_holds_back_r with "Hheld Hhold") as "[]".
 Qed.
 
@@ -120,11 +138,9 @@ iDestruct (public_eq with "Hpub") as "(_ & _ & [Hs|[Hl _]])"; last first.
 { iDestruct (states_l_publicly_linked_lookup with "Hauth Hl") as %Hpl.
   by rewrite Hst in Hpl; case: Hpl Hnotpub => -> []. }
 have Hm : m !! t = Some st by rewrite Hagree.
-iDestruct (big_sepM_delete _ _ t _ Hm with "Hdeps") as "[Ht Hdeps]".
-have -> : (match st with
-           | PublicLink t' => publicly_linked_deposit_l t t' ∗ not_held_back_l t
-           | _ => not_publicly_linked_deposit_l t
-           end)%I = not_publicly_linked_deposit_l t by case: (st) Hnotpub.
+iDestruct (big_sepM_delete _ _ t _ Hm with "Hdeps") as "[[_ Ht] Hdeps]".
+iAssert (not_publicly_linked_in_l_deposit t) with "[Ht]" as "Ht".
+{ case: (st) Hnotpub => // *; first [by iDestruct "Ht" as "[_ $]" | done]. }
 iDestruct "Ht" as "[%Hnonce|(%path & %tbase & (%Hpath & Hpath & Hbase) & _)]".
 { move/is_nonceP: Hnonce => [a ->].
   by case: t' => /= *; iDestruct "Hs" as "[]". }
@@ -141,12 +157,12 @@ iDestruct "Hbase" as "[#Hsec|[[%Hnonce|[%t'base2 #Hlink]] Hhold]]".
 - iDestruct (public_nonce_term _ Hnonce with "Hpub_base") as "#Hl".
   iDestruct (states_l_publicly_linked_lookup with "Hauth Hl") as %Hst'.
   have Hm' : delete t m !! tbase = Some (PublicLink t'base) by rewrite Hagree_base.
-  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ Hheld]".
+  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ [Hheld _]]".
   by iDestruct (not_held_back_l_holds_back_l with "Hheld Hhold") as "[]".
 - iDestruct (states_l_linked_in_l_lookup with "Hauth Hlink") as %[Hst'|[Hst'|Hst']];
     try by iApply (IH tbase Hlt (delete t m) Hagree_base with "Hauth Hdeps [] Hpub_base").
   have Hm' : delete t m !! tbase = Some (PublicLink t'base2) by rewrite Hagree_base.
-  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ Hheld]".
+  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ [Hheld _]]".
   by iDestruct (not_held_back_l_holds_back_l with "Hheld Hhold") as "[]".
 Qed.
 
@@ -163,11 +179,9 @@ iDestruct (public_eq with "Hpub") as "(_ & _ & [Hs|[Hl _]])"; last first.
 { iDestruct (states_r_publicly_linked_lookup with "Hauth Hl") as %Hpl.
   by rewrite Hst in Hpl; case: Hpl Hnotpub => -> []. }
 have Hm : m !! t' = Some st by rewrite Hagree.
-iDestruct (big_sepM_delete _ _ t' _ Hm with "Hdeps") as "[Ht Hdeps]".
-have -> : (match st with
-           | PublicLink t => publicly_linked_deposit_r t t' ∗ not_held_back_r t'
-           | _ => not_publicly_linked_deposit_r t'
-           end)%I = not_publicly_linked_deposit_r t' by case: (st) Hnotpub.
+iDestruct (big_sepM_delete _ _ t' _ Hm with "Hdeps") as "[[_ Ht] Hdeps]".
+iAssert (not_publicly_linked_in_r_deposit t') with "[Ht]" as "Ht".
+{ case: (st) Hnotpub => // *; first [by iDestruct "Ht" as "[_ $]" | done]. }
 iDestruct "Ht" as "[%Hnonce|(%path & %t'base & (%Hpath & Hpath & Hbase) & _)]".
 { move/is_nonceP: Hnonce => [a' ->].
   by case: t => /= *; iDestruct "Hs" as "[]". }
@@ -184,12 +198,12 @@ iDestruct "Hbase" as "[#Hsec|[[%Hnonce|[%tbase2 #Hlink]] Hhold]]".
 - iDestruct (public_term_nonce _ Hnonce with "Hpub_base") as "#Hl".
   iDestruct (states_r_publicly_linked_lookup with "Hauth Hl") as %Hst'.
   have Hm' : delete t' m !! t'base = Some (PublicLink tbase) by rewrite Hagree_base.
-  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ Hheld]".
+  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ [Hheld _]]".
   by iDestruct (not_held_back_r_holds_back_r with "Hheld Hhold") as "[]".
 - iDestruct (states_r_linked_in_r_lookup with "Hauth Hlink") as %[Hst'|[Hst'|Hst']];
     try by iApply (IH t'base Hlt (delete t' m) Hagree_base with "Hauth Hdeps [] Hpub_base").
   have Hm' : delete t' m !! t'base = Some (PublicLink tbase2) by rewrite Hagree_base.
-  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ Hheld]".
+  iDestruct (big_sepM_lookup _ _ _ _ Hm' with "Hdeps") as "[_ [Hheld _]]".
   by iDestruct (not_held_back_r_holds_back_r with "Hheld Hhold") as "[]".
 Qed.
 
@@ -218,7 +232,7 @@ Lemma secret_in_l_public_fupd E t t' :
   hypercryptis_ctx -∗ secret_in_l t -∗ PUB⟨t, t'⟩ ={E}=∗ False.
 Proof.
 iIntros (HE) "#(_ & _ & Hinv) #Hs #Ht".
-iInv "Hinv" as ">(%states_l & %states_r & ([Hstates_l _] & _) & [Hdeps _] & _)".
+iInv "Hinv" as ">(%states_l & %states_r & (Hstates_l & _) & [Hdeps _] & _)".
 by iDestruct (secret_in_l_public with "Hstates_l Hdeps Hs Ht") as "[]".
 Qed.
 
@@ -227,7 +241,7 @@ Lemma secret_in_r_public_fupd E t t' :
   hypercryptis_ctx -∗ secret_in_r t' -∗ PUB⟨t, t'⟩ ={E}=∗ False.
 Proof.
 iIntros (HE) "#(_ & _ & Hinv) #Hs #Ht".
-iInv "Hinv" as ">(%states_l & %states_r & (_ & [Hstates_r _] & _) & [_ Hdeps] & _)".
+iInv "Hinv" as ">(%states_l & %states_r & (_ & Hstates_r) & [_ Hdeps] & _)".
 by iDestruct (secret_in_r_public with "Hstates_r Hdeps Hs Ht") as "[]".
 Qed.
 
@@ -249,7 +263,7 @@ Lemma public_TSeal_l_open states_l {k t k' t' dk dk'} :
 Proof.
 move=> Hk. iIntros "Hstates Hdeps #Hl #Hdk".
 iDestruct (states_l_publicly_linked_in_l_lookup with "Hstates Hl") as %Hc.
-iDestruct (big_sepM_delete _ _ _ _ Hc with "Hdeps") as "[[He _] Hdeps]".
+iDestruct (big_sepM_delete _ _ _ _ Hc with "Hdeps") as "[[_ [_ He]] Hdeps]".
 have Hagree : ∀ x, tsize x ≤ tsize dk → delete (TSeal k t) states_l !! x = states_l !! x.
 { move=> x Hx. rewrite lookup_delete_ne //. move=> ?; subst x.
   case: (k) Hk Hx => // - [] // s -> Hx;
@@ -262,7 +276,7 @@ all: iDestruct (states_l_linked_in_l_lookup with "Hstates Hlink") as %[Hst|[Hst|
   try by iDestruct (not_PublicLink_not_public_l Hagree with "Hstates Hdeps [] Hdk") as "[]".
 all: match type of Hc with _ !! ?c = _ =>
        have Hst' := Hst; rewrite -(lookup_delete_ne _ c) // in Hst' end.
-all: iDestruct (big_sepM_lookup _ _ _ _ Hst' with "Hdeps") as "[Hfull _]".
+all: iDestruct (big_sepM_lookup _ _ _ _ Hst' with "Hdeps") as "[_ [_ Hfull]]".
 all: iSimpl in "Hfull"; iDestruct (term_token_disj with "Hfull Htok") as %Hdisj.
 all: exfalso; have Hsub : ↑key_heldN.@t ⊆ (↑key_heldN : coPset) by solve_ndisj.
 all: pose proof (nclose_non_empty (key_heldN.@t)); set_solver.
@@ -282,7 +296,7 @@ Lemma public_TSeal_r_open states_r {k t k' t' dk dk'} :
 Proof.
 move=> Hk. iIntros "Hstates Hdeps #Hl #Hdk".
 iDestruct (states_r_publicly_linked_in_r_lookup with "Hstates Hl") as %Hc.
-iDestruct (big_sepM_delete _ _ _ _ Hc with "Hdeps") as "[[He _] Hdeps]".
+iDestruct (big_sepM_delete _ _ _ _ Hc with "Hdeps") as "[[_ [_ He]] Hdeps]".
 have Hagree : ∀ x, tsize x ≤ tsize dk' → delete (TSeal k' t') states_r !! x = states_r !! x.
 { move=> x Hx. rewrite lookup_delete_ne //. move=> ?; subst x.
   case: (k') Hk Hx => // - [] // s -> Hx;
@@ -295,7 +309,7 @@ all: iDestruct (states_r_linked_in_r_lookup with "Hstates Hlink") as %[Hst|[Hst|
   try by iDestruct (not_PublicLink_not_public_r Hagree with "Hstates Hdeps [] Hdk") as "[]".
 all: match type of Hc with _ !! ?c = _ =>
        have Hst' := Hst; rewrite -(lookup_delete_ne _ c) // in Hst' end.
-all: iDestruct (big_sepM_lookup _ _ _ _ Hst' with "Hdeps") as "[Hfull _]".
+all: iDestruct (big_sepM_lookup _ _ _ _ Hst' with "Hdeps") as "[_ [_ Hfull]]".
 all: iSimpl in "Hfull"; iDestruct (term_token_spec_disj with "Hfull Htok") as %Hdisj.
 all: exfalso; have Hsub : ↑key_heldN.@t' ⊆ (↑key_heldN : coPset) by solve_ndisj.
 all: pose proof (nclose_non_empty (key_heldN.@t')); set_solver.
@@ -432,9 +446,9 @@ Lemma linked_in_l_states_token_fupd E t t' :
   hypercryptis_ctx -∗ linked_in_l t t' -∗ states_token_l t ={E}=∗ False.
 Proof.
 iIntros (HE) "#(_ & _ & Hinv) #Hl tok".
-iInv "Hinv" as ">(%states_l & %states_r & ([Hstates_l _] & _ & Hmeta & _) & _)".
+iInv "Hinv" as ">(%states_l & %states_r & (Hstates_l & _) & [Hdeps _] & _)".
 iDestruct (states_l_linked_in_l_lookup with "Hstates_l Hl") as %Hlookup.
-iDestruct (states_l_fresh with "Hmeta tok") as %Hfresh.
+iDestruct (states_l_fresh with "Hdeps tok") as %Hfresh.
 exfalso. rewrite Hfresh in Hlookup. by case: Hlookup => [|[|]].
 Qed.
 
@@ -443,9 +457,9 @@ Lemma linked_in_r_states_token_fupd E t t' :
   hypercryptis_ctx -∗ linked_in_r t t' -∗ states_token_r t' ={E}=∗ False.
 Proof.
 iIntros (HE) "#(_ & _ & Hinv) #Hl tok".
-iInv "Hinv" as ">(%states_l & %states_r & (_ & [Hstates_r _] & _ & Hmeta) & _)".
+iInv "Hinv" as ">(%states_l & %states_r & (_ & Hstates_r) & [_ Hdeps] & _)".
 iDestruct (states_r_linked_in_r_lookup with "Hstates_r Hl") as %Hlookup.
-iDestruct (states_r_fresh with "Hmeta tok") as %Hfresh.
+iDestruct (states_r_fresh with "Hdeps tok") as %Hfresh.
 exfalso. rewrite Hfresh in Hlookup. by case: Hlookup => [|[|]].
 Qed.
 
@@ -530,7 +544,7 @@ Qed.
   PUB⟨t, t2'⟩ -∗
   ⌜t1' = t2'⌝.
 Proof.
-iIntros "(([Hstates_l _] & _) & [Hdeps _] & [Hconsistent_l _]) #H1 #H2".
+iIntros "((Hstates_l & _) & [Hdeps _] & [Hconsistent_l _]) #H1 #H2".
 by iApply (public_part_bij_1_auth with "Hstates_l Hconsistent_l Hdeps H1 H2").
 Qed.
 
@@ -581,7 +595,7 @@ Qed.
   PUB⟨t2, t'⟩ -∗
   ⌜t1 = t2⌝.
 Proof.
-iIntros "((_ & [Hstates_r _] & _) & [_ Hdeps] & [_ Hconsistent_r]) #H1 #H2".
+iIntros "((_ & Hstates_r) & [_ Hdeps] & [_ Hconsistent_r]) #H1 #H2".
 by iApply (public_part_bij_2_auth with "Hstates_r Hconsistent_r Hdeps H1 H2").
 Qed.
 

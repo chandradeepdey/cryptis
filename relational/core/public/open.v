@@ -11,7 +11,7 @@ From iris.algebra Require Import gmap gset.
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
 From cryptis.hyper.core Require Import minted_spec term_meta_spec.
-From cryptis.hyper.core.public Require Import state states base rules bijection.
+From cryptis.hyper.core.public Require Import state base lemmas rules bijection.
 Import State.
 
 Set Implicit Arguments.
@@ -70,7 +70,7 @@ Qed.
   PUB⟨t, t'⟩ -∗
   PUB⟨t1, t1'⟩.
 Proof.
-iIntros (Ho Ho') "(([Hstates_l _] & _) & [Hdeps _] & _) #Hk #Ht".
+iIntros (Ho Ho') "((Hstates_l & _) & [Hdeps _] & _) #Hk #Ht".
 by iApply (public_open_auth Ho Ho' with "Hstates_l Hdeps Hk Ht").
 Qed.
 
@@ -244,7 +244,7 @@ Qed.
   PUB⟨t, t'⟩ -∗
   ⌜is_Some (Spec.open k t) ↔ is_Some (Spec.open k' t')⌝.
 Proof.
-iIntros "(([Hstates_l _] & [Hstates_r _] & _) & [Hdeps_l Hdeps_r] &
+iIntros "((Hstates_l & Hstates_r) & [Hdeps_l Hdeps_r] &
           [Hconsistent_l Hconsistent_r]) #Hk #Ht".
 iSplit.
 - iIntros "%Hopen". case: Hopen => t1 Hopen.

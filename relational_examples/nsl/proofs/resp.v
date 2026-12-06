@@ -287,9 +287,7 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iDestruct (public_token_l_split with "tt_s") as "(tt_s & holds_s & _)".
-  iMod (not_publicly_linked_deposit_l_intro with "by_s holds_s") as "[by_s _]".
-  iMod (public_secret_l (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s tt_s")
+  iMod (public_secret_chain_l (E:=⊤) ltac:(solve_ndisj) with "Hctx by_s tt_s")
     as "#sec_s".
   iAssert (holds_back_chain_r (Spec.of_list [Spec.pkey skI'; Spec.pkey skR'; x1'; nR'])
              [TPair (Spec.pkey skR') (TPair x1' (TPair nR' (TInt 0)));
@@ -302,9 +300,7 @@ iAssert (|={⊤}=> nonce_info respN nR nR' ∗
       apply: SubtermPathStep; [solve_immediate_subterm |].
       apply: SubtermPathOne; solve_immediate_subterm.
     - rewrite /=. iFrame. }
-  iDestruct (public_token_r_split with "tts_s") as "(tts_s & holds_s' & _)".
-  iMod (not_publicly_linked_deposit_r_intro with "by_s' holds_s'") as "[by_s' _]".
-  iMod (public_secret_r (E:=⊤) _ ltac:(solve_ndisj) with "Hctx by_s' tts_s")
+  iMod (public_secret_chain_r (E:=⊤) ltac:(solve_ndisj) with "Hctx by_s' tts_s")
     as "#sec_s'".
   (* The plaintext of the reply. *)
   iAssert (holds_back_chain_l (Spec.tag (Tag m2N) (Spec.of_list [x1; nR; Spec.pkey skR]))
