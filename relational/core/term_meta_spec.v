@@ -1,6 +1,7 @@
 (** Versions of [term_token], [term_meta] and [term_own] from
     [core/term_meta.v] for the terms of the right run. *)
 
+From elpi.apps Require Import locker.
 From reloc Require Import reloc.
 From iris.base_logic.lib Require Import ghost_map.
 From cryptis Require Import lib.
@@ -60,10 +61,8 @@ Proof. apply _. Qed.
 
 Class HasTermMetaSpecCtx (ctx : iProp) := {
   has_term_meta_spec_ctx : ctx ⊢ term_meta_spec_ctx;
-  has_term_meta_spec_ctx_persistent : Persistent ctx;
+  #[local] has_term_meta_spec_ctx_persistent :: Persistent ctx;
 }.
-
-#[local] Existing Instance has_term_meta_spec_ctx_persistent.
 
 Definition term_spec_name t γ : iProp :=
   minted_spec t ∗ t ↪[term_meta_spec_name]□ γ.
@@ -86,49 +85,41 @@ Qed.
 Lemma term_spec_name_minted_spec t γ : term_spec_name t γ -∗ minted_spec t.
 Proof. by iIntros "[? _]". Qed.
 
-Definition term_token_spec_def t E : iProp :=
+lock Definition term_token_spec t E : iProp :=
   ∃ γ, term_spec_name t γ ∗ gmeta_token γ E.
-Definition term_token_spec_aux : seal term_token_spec_def. by eexists. Qed.
-Definition term_token_spec := unseal term_token_spec_aux.
-Lemma term_token_spec_unseal : term_token_spec = term_token_spec_def.
-Proof. exact: seal_eq. Qed.
 
-Definition term_meta_spec_def `{Countable L} t N (x : L) : iProp :=
+lock Definition term_meta_spec `{Countable L} t N (x : L) : iProp :=
   ∃ γ, term_spec_name t γ ∗ gmeta γ N x.
-Definition term_meta_spec_aux : seal (@term_meta_spec_def). by eexists. Qed.
-Definition term_meta_spec := unseal term_meta_spec_aux.
-Lemma term_meta_spec_unseal : @term_meta_spec = @term_meta_spec_def.
-Proof. exact: seal_eq. Qed.
 Arguments term_meta_spec {L _ _} t N x.
 
 Lemma term_token_spec_minted_spec t E : term_token_spec t E -∗ minted_spec t.
 Proof.
-rewrite term_token_spec_unseal. iIntros "(%γ & #name & _)".
+rewrite [@term_token_spec]unlock. iIntros "(%γ & #name & _)".
 by iApply term_spec_name_minted_spec.
 Qed.
 
 Lemma term_meta_spec_minted_spec `{Countable L} t N (x : L) :
   term_meta_spec t N x -∗ minted_spec t.
 Proof.
-rewrite term_meta_spec_unseal. iIntros "(%γ & #name & _)".
+rewrite [@term_meta_spec]unlock. iIntros "(%γ & #name & _)".
 by iApply term_spec_name_minted_spec.
 Qed.
 
 #[global] Instance term_token_spec_timeless t E : Timeless (term_token_spec t E).
-Proof. rewrite term_token_spec_unseal. apply _. Qed.
+Proof. rewrite [@term_token_spec]unlock. apply _. Qed.
 
 #[global] Instance term_meta_spec_timeless `{Countable L} t N (x : L) :
   Timeless (term_meta_spec t N x).
-Proof. rewrite term_meta_spec_unseal. apply _. Qed.
+Proof. rewrite [@term_meta_spec]unlock. apply _. Qed.
 
 #[global] Instance term_meta_spec_persistent `{Countable L} t N (x : L) :
   Persistent (term_meta_spec t N x).
-Proof. rewrite term_meta_spec_unseal. apply _. Qed.
+Proof. rewrite [@term_meta_spec]unlock. apply _. Qed.
 
 Lemma term_token_spec_drop E1 E2 t :
   E1 ⊆ E2 → term_token_spec t E2 -∗ term_token_spec t E1.
 Proof.
-rewrite term_token_spec_unseal.
+rewrite [@term_token_spec]unlock.
 iIntros "% (%γ & #name & token)".
 iExists γ. iSplit => //. by iApply gmeta_token_drop.
 Qed.
@@ -136,7 +127,7 @@ Qed.
 Lemma term_token_spec_disj E1 E2 t :
   term_token_spec t E1 -∗ term_token_spec t E2 -∗ ⌜E1 ## E2⌝.
 Proof.
-rewrite term_token_spec_unseal.
+rewrite [@term_token_spec]unlock.
 iIntros "(% & #name1 & token1) (% & #name2 & token2)".
 iPoseProof (term_spec_name_agree with "name1 name2") as "<-".
 iApply (gmeta_token_disj with "token1 token2").
@@ -145,7 +136,7 @@ Qed.
 Lemma term_token_spec_difference t E1 E2 :
   E1 ⊆ E2 → term_token_spec t E2 ⊣⊢ term_token_spec t E1 ∗ term_token_spec t (E2 ∖ E1).
 Proof.
-rewrite term_token_spec_unseal.
+rewrite [@term_token_spec]unlock.
 move=> sub. iSplit.
 - iIntros "(% & #name & token)".
   rewrite (gmeta_token_difference _ _ _ sub).
@@ -160,7 +151,7 @@ Qed.
 Lemma term_meta_spec_token `{Countable L} t (x : L) N E :
   ↑N ⊆ E → term_token_spec t E -∗ term_meta_spec t N x -∗ False.
 Proof.
-rewrite term_token_spec_unseal term_meta_spec_unseal => sub.
+rewrite [@term_token_spec]unlock [@term_meta_spec]unlock => sub.
 iIntros "(% & #name1 & token) (% & #name2 & #meta_spec)".
 iPoseProof (term_spec_name_agree with "name1 name2") as "<-".
 by iApply (gmeta_gmeta_token with "token meta_spec").
@@ -169,7 +160,7 @@ Qed.
 Lemma term_meta_spec_set' `{Countable L} N (x : L) E t :
   ↑N ⊆ E → term_token_spec t E ==∗ term_meta_spec t N x ∗ term_token_spec t (E ∖ ↑N).
 Proof.
-rewrite term_token_spec_unseal term_meta_spec_unseal.
+rewrite [@term_token_spec]unlock [@term_meta_spec]unlock.
 iIntros "%sub (%γ & #name & token)".
 iMod (gmeta_set' _ _ _ x sub with "token") as "[#meta_spec token]".
 iModIntro.
@@ -187,7 +178,7 @@ Qed.
 Lemma term_meta_spec_agree `{Countable L} t N (x1 x2 : L) :
   term_meta_spec t N x1 -∗ term_meta_spec t N x2 -∗ ⌜x1 = x2⌝.
 Proof.
-rewrite term_meta_spec_unseal.
+rewrite [@term_meta_spec]unlock.
 iIntros "(% & #name1 & #meta_spec1) (% & #name2 & #meta_spec2)".
 iPoseProof (term_spec_name_agree with "name1 name2") as "<-".
 iApply (gmeta_agree with "meta_spec1 meta_spec2").
@@ -204,12 +195,8 @@ Qed.
 
 Section TermOwnSpec.
 
-Definition term_own_spec_def `{inG Σ A} t N (x : A) : iProp :=
+lock Definition term_own_spec `{inG Σ A} t N (x : A) : iProp :=
   ∃ γ, term_spec_name t γ ∗ nown γ N x.
-Definition term_own_spec_aux : seal (@term_own_spec_def). by eexists. Qed.
-Definition term_own_spec := unseal (@term_own_spec_aux).
-Lemma term_own_spec_unseal : @term_own_spec = @term_own_spec_def.
-Proof. exact: seal_eq. Qed.
 Arguments term_own_spec {A _} t N x.
 
 Context `{inG Σ A}.
@@ -217,7 +204,7 @@ Context `{inG Σ A}.
 Lemma term_own_spec_alloc t N {E} (a : A) :
   ↑N ⊆ E → ✓ a → term_token_spec t E ==∗ term_own_spec t N a ∗ term_token_spec t (E ∖ ↑N).
 Proof.
-rewrite term_own_spec_unseal term_token_spec_unseal.
+rewrite [@term_own_spec]unlock [@term_token_spec]unlock.
 iIntros "%sub %val (% & #name & token)".
 iMod (nown_alloc _ _ sub val with "token") as "[own token]".
 iModIntro.
@@ -227,7 +214,7 @@ Qed.
 Lemma term_token_spec_own t N E (a : A) :
   ↑N ⊆ E → term_token_spec t E -∗ term_own_spec t N a -∗ False.
 Proof.
-rewrite term_own_spec_unseal term_token_spec_unseal.
+rewrite [@term_own_spec]unlock [@term_token_spec]unlock.
 iIntros "%sub (%γ & #name & token) (%γ' & #name' & own)" .
 iPoseProof (term_spec_name_agree with "name name'") as "->".
 by iApply (nown_token with "token own").
@@ -235,14 +222,14 @@ Qed.
 
 Lemma term_own_spec_valid t N (a : A) : term_own_spec t N a -∗ ✓ a.
 Proof.
-rewrite term_own_spec_unseal.
+rewrite [@term_own_spec]unlock.
 iIntros "(%γ' & #own_γ & own)". iApply (nown_valid with "own").
 Qed.
 
 Lemma term_own_spec_valid_2 t N (a1 a2 : A) :
   term_own_spec t N a1 -∗ term_own_spec t N a2 -∗ ✓ (a1 ⋅ a2).
 Proof.
-rewrite term_own_spec_unseal.
+rewrite [@term_own_spec]unlock.
 iIntros "(%γ1 & #own_γ1 & own1) (%γ2 & #own_γ2 & own2)".
 iPoseProof (term_spec_name_agree with "own_γ1 own_γ2") as "<-".
 by iApply (nown_valid_2 with "own1 own2").
@@ -251,34 +238,33 @@ Qed.
 Lemma term_own_spec_update t N (a a' : A) :
   a ~~> a' → term_own_spec t N a ==∗ term_own_spec t N a'.
 Proof.
-rewrite term_own_spec_unseal.
+rewrite [@term_own_spec]unlock.
 iIntros (?) "(%γ' & #? & own)".
-iMod (nown_update with "own") as "own"; eauto.
-iModIntro. iExists γ'. eauto.
+by iMod (nown_update with "own") as "own"; eauto.
 Qed.
 
 #[global]
 Instance term_own_spec_core_persistent t N (a : A) :
   CoreId a → Persistent (term_own_spec t N a).
-Proof. rewrite term_own_spec_unseal. apply _. Qed.
+Proof. rewrite [@term_own_spec]unlock. apply _. Qed.
 
 #[global]
 Instance term_own_spec_timeless t N (a : A) :
   Discrete a → Timeless (term_own_spec t N a).
-Proof. rewrite term_own_spec_unseal. apply _. Qed.
+Proof. rewrite [@term_own_spec]unlock. apply _. Qed.
 
 #[global]
 Instance term_own_spec_ne t N : NonExpansive (@term_own_spec A _ t N).
-Proof. rewrite term_own_spec_unseal. solve_proper. Qed.
+Proof. rewrite [@term_own_spec]unlock. solve_proper. Qed.
 
 #[global]
 Instance term_own_spec_proper t N : Proper ((≡) ==> (≡)) (@term_own_spec A _ t N).
-Proof. rewrite term_own_spec_unseal. solve_proper. Qed.
+Proof. rewrite [@term_own_spec]unlock. solve_proper. Qed.
 
 Lemma term_own_spec_op t N (a1 a2 : A) :
   term_own_spec t N (a1 ⋅ a2) ⊣⊢ term_own_spec t N a1 ∗ term_own_spec t N a2.
 Proof.
-rewrite term_own_spec_unseal.
+rewrite [@term_own_spec]unlock.
 iSplit.
 - iIntros "(%γ' & #? & [own1 own2])".
   by iSplitL "own1"; iExists γ'; iSplit.
@@ -366,7 +352,7 @@ assert (∀ names : gmap term gname,
     rewrite dom_names' dom_insert_L. iSplit; first by iPureIntro; set_solver.
     rewrite big_sepS_union; last by set_solver.
     iFrame. rewrite big_sepS_singleton.
-    iIntros "#m_t". rewrite term_token_spec_unseal. iExists γ. by iFrame. }
+    iIntros "#m_t". rewrite [@term_token_spec]unlock. iExists γ. by iFrame. }
 iIntros "PE QE PQ (%names & own & #minted_spec_names)".
 iAssert (⌜dom names ## T⌝)%I as "%dis".
 { rewrite elem_of_disjoint. iIntros "%t %t_names %t_T".

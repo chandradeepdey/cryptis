@@ -36,7 +36,7 @@ Section AttackerDecryption.
   Spec.open k t = Some t1 →
   Spec.open k' t' = Some t1' →
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
+  states_l_deposit states_l -∗
   PUB⟨k, k'⟩ -∗
   PUB⟨t, t'⟩ -∗
   PUB⟨t1, t1'⟩.
@@ -92,41 +92,41 @@ Qed.
 
 #[local] Lemma public_TSeal_key_l states_l {k b k' b' k1'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
-  public_PublicLink_l_consistent states_l -∗
+  states_l_deposit states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
   PUB⟨TSeal k b, TSeal k' b'⟩ -∗
   PUB⟨k, k1'⟩ -∗
   PUB⟨k, k'⟩ ∨ opaque_l (TSeal k b).
 Proof.
-iIntros "Hstates Hdeps #HPublicLink_consistent #Ht #Hk".
+iIntros "Hstates Hdeps #Hconsistent_l #Ht #Hk".
 iDestruct (public_TSeal with "Ht") as "[[? _]|(_ & _ & _ & [[[Hlink _] _]|[? _]])]".
 - by iLeft.
 - iLeft.
-  by iApply (public_linked_in_l with "Hstates Hdeps HPublicLink_consistent Hk Hlink").
+  by iApply (public_linked_in_l with "Hstates Hdeps Hconsistent_l Hk Hlink").
 - by iRight.
 Qed.
 
 #[local] Lemma public_TSeal_key_r states_r {k b k' b' k1} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits states_r -∗
-  public_PublicLink_r_consistent states_r -∗
+  states_r_deposit states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
   PUB⟨TSeal k b, TSeal k' b'⟩ -∗
   PUB⟨k1, k'⟩ -∗
   PUB⟨k, k'⟩ ∨ opaque_r (TSeal k' b').
 Proof.
-iIntros "Hstates Hdeps #HPublicLink_consistent #Ht #Hk".
+iIntros "Hstates Hdeps #Hconsistent_l #Ht #Hk".
 iDestruct (public_TSeal with "Ht") as "[[? _]|(_ & _ & _ & [[[_ Hlink] _]|[_ ?]])]".
 - by iLeft.
 - iLeft.
-  by iApply (public_linked_in_r with "Hstates Hdeps HPublicLink_consistent Hk Hlink").
+  by iApply (public_linked_in_r with "Hstates Hdeps Hconsistent_l Hk Hlink").
 - by iRight.
 Qed.
 
 #[local] Lemma public_open_l_auth {states_l k k' t t' t1} :
   Spec.open k t = Some t1 →
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  public_PublicLink_l_consistent states_l -∗
-  states_l_deposits states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
+  states_l_deposit states_l -∗
   PUB⟨k, k'⟩ -∗
   PUB⟨t, t'⟩ -∗
   ⌜is_Some (Spec.open k' t')⌝.
@@ -138,15 +138,15 @@ case: k_t => // kt s Hkey.
 have Hdone : ∀ kt' s' b', Spec.open_key (TKey kt' s') = Some k' →
   is_Some (Spec.open k' (TSeal (TKey kt' s') b')).
 { move=> kt' s' b' Hk'. rewrite /Spec.open decide_True //. }
-case: kt Hkey => // - [<-] {k}; iIntros "Hstates_l HPublicLink_consistent Hdeps #Hk #Ht";
+case: kt Hkey => // - [<-] {k}; iIntros "Hstates_l Hconsistent_l Hdeps #Hk #Ht";
   iDestruct (public_TKey_term with "Hk") as %[s'' ->];
   iDestruct (public_TSeal_term with "Ht") as "[(%k_t' & %b' & ->)|(_ & Hsec & _)]".
 - (* Asymmetric encryption, [t'] is a ciphertext. *)
   iAssert (PUB⟨TKey AEnc s, TKey AEnc s''⟩) as "#Hpk"; first by iApply (public_pkey with "Hk").
   iAssert (PUB⟨TKey AEnc s, k_t'⟩ ∨ opaque_l (TSeal (TKey AEnc s) b))%I as "#[Hkk|Ho]".
-  { by iApply (public_TSeal_key_l with "Hstates_l Hdeps HPublicLink_consistent Ht Hpk"). }
+  { by iApply (public_TSeal_key_l with "Hstates_l Hdeps Hconsistent_l Ht Hpk"). }
   + iDestruct (public_part_bij_1_auth
-                 with "Hstates_l HPublicLink_consistent Hdeps Hpk Hkk") as %<-.
+                 with "Hstates_l Hconsistent_l Hdeps Hpk Hkk") as %<-.
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". iDestruct "Ho" as "[Ho _]". iExFalso.
     by iApply (secret_in_l_public with "Hstates_l Hdeps Ho Hk").
@@ -159,22 +159,22 @@ case: kt Hkey => // - [<-] {k}; iIntros "Hstates_l HPublicLink_consistent Hdeps 
     iAssert (PUB⟨TKey Verify s, TKey Verify s'⟩) as "#Hv";
       first by iApply (public_pkey with "Hkk").
     iDestruct (public_part_bij_1_auth
-                 with "Hstates_l HPublicLink_consistent Hdeps Hv Hk") as %[= <-].
+                 with "Hstates_l Hconsistent_l Hdeps Hv Hk") as %[= <-].
     iPureIntro. by apply: Hdone.
   + case: k_t' => [?|? ?|?|kt' s'|? ?|?|? ? ?]; try by iDestruct "Hbox" as "[]".
     case: kt'; try by iDestruct "Hbox" as "[]".
     iDestruct "Hbox" as "[Hv _]".
     iDestruct (public_part_bij_1_auth
-                 with "Hstates_l HPublicLink_consistent Hdeps Hv Hk") as %[= <-].
+                 with "Hstates_l Hconsistent_l Hdeps Hv Hk") as %[= <-].
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". by iDestruct "Ho" as "[]".
 - (* Signature, [t'] is not a ciphertext: impossible. *)
   iSimpl in "Hsec". by iDestruct "Hsec" as "[]".
 - (* Symmetric encryption, [t'] is a ciphertext. *)
   iAssert (PUB⟨TKey SEnc s, k_t'⟩ ∨ opaque_l (TSeal (TKey SEnc s) b))%I as "#[Hkk|Ho]".
-  { by iApply (public_TSeal_key_l with "Hstates_l Hdeps HPublicLink_consistent Ht Hk"). }
+  { by iApply (public_TSeal_key_l with "Hstates_l Hdeps Hconsistent_l Ht Hk"). }
   + iDestruct (public_part_bij_1_auth
-                 with "Hstates_l HPublicLink_consistent Hdeps Hk Hkk") as %<-.
+                 with "Hstates_l Hconsistent_l Hdeps Hk Hkk") as %<-.
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". iExFalso.
     by iApply (secret_in_l_public with "Hstates_l Hdeps Ho Hk").
@@ -186,8 +186,8 @@ Qed.
 #[local] Lemma public_open_r_auth {states_r k k' t t' t1'} :
   Spec.open k' t' = Some t1' →
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  public_PublicLink_r_consistent states_r -∗
-  states_r_deposits states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
+  states_r_deposit states_r -∗
   PUB⟨k, k'⟩ -∗
   PUB⟨t, t'⟩ -∗
   ⌜is_Some (Spec.open k t)⌝.
@@ -199,14 +199,14 @@ case: k_t' => // kt' s' Hkey.
 have Hdone : ∀ kt s b, Spec.open_key (TKey kt s) = Some k →
   is_Some (Spec.open k (TSeal (TKey kt s) b)).
 { move=> kt s b Hk. rewrite /Spec.open decide_True //. }
-case: kt' Hkey => // - [<-] {k'}; iIntros "Hstates_r HPublicLink_consistent Hdeps #Hk #Ht";
+case: kt' Hkey => // - [<-] {k'}; iIntros "Hstates_r Hconsistent_l Hdeps #Hk #Ht";
   iDestruct (public_term_TKey with "Hk") as %[s'' ->];
   iDestruct (public_term_TSeal with "Ht") as "[(%k_t & %b & ->)|(_ & _ & Hsec)]".
 - iAssert (PUB⟨TKey AEnc s'', TKey AEnc s'⟩) as "#Hpk"; first by iApply (public_pkey with "Hk").
   iAssert (PUB⟨k_t, TKey AEnc s'⟩ ∨ opaque_r (TSeal (TKey AEnc s') b'))%I as "#[Hkk|Ho]".
-  { by iApply (public_TSeal_key_r with "Hstates_r Hdeps HPublicLink_consistent Ht Hpk"). }
+  { by iApply (public_TSeal_key_r with "Hstates_r Hdeps Hconsistent_l Ht Hpk"). }
   + iDestruct (public_part_bij_2_auth
-                 with "Hstates_r HPublicLink_consistent Hdeps Hpk Hkk") as %<-.
+                 with "Hstates_r Hconsistent_l Hdeps Hpk Hkk") as %<-.
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". iDestruct "Ho" as "[Ho _]". iExFalso.
     by iApply (secret_in_r_public with "Hstates_r Hdeps Ho Hk").
@@ -217,20 +217,20 @@ case: kt' Hkey => // - [<-] {k'}; iIntros "Hstates_r HPublicLink_consistent Hdep
     iAssert (PUB⟨TKey Verify s, TKey Verify s'⟩) as "#Hv";
       first by iApply (public_pkey with "Hkk").
     iDestruct (public_part_bij_2_auth
-                 with "Hstates_r HPublicLink_consistent Hdeps Hv Hk") as %[= <-].
+                 with "Hstates_r Hconsistent_l Hdeps Hv Hk") as %[= <-].
     iPureIntro. by apply: Hdone.
   + case: k_t => [?|? ?|?|kt s|? ?|?|? ? ?]; try by iDestruct "Hbox" as "[]".
     case: kt; try by iDestruct "Hbox" as "[]".
     iDestruct "Hbox" as "[Hv _]".
     iDestruct (public_part_bij_2_auth
-                 with "Hstates_r HPublicLink_consistent Hdeps Hv Hk") as %[= <-].
+                 with "Hstates_r Hconsistent_l Hdeps Hv Hk") as %[= <-].
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". by iDestruct "Ho" as "[]".
 - iSimpl in "Hsec". by iDestruct "Hsec" as "[]".
 - iAssert (PUB⟨k_t, TKey SEnc s'⟩ ∨ opaque_r (TSeal (TKey SEnc s') b'))%I as "#[Hkk|Ho]".
-  { by iApply (public_TSeal_key_r with "Hstates_r Hdeps HPublicLink_consistent Ht Hk"). }
+  { by iApply (public_TSeal_key_r with "Hstates_r Hdeps Hconsistent_l Ht Hk"). }
   + iDestruct (public_part_bij_2_auth
-                 with "Hstates_r HPublicLink_consistent Hdeps Hk Hkk") as %<-.
+                 with "Hstates_r Hconsistent_l Hdeps Hk Hkk") as %<-.
     iPureIntro. by apply: Hdone.
   + iSimpl in "Ho". iExFalso.
     by iApply (secret_in_r_public with "Hstates_r Hdeps Ho Hk").
@@ -245,12 +245,12 @@ Qed.
   ⌜is_Some (Spec.open k t) ↔ is_Some (Spec.open k' t')⌝.
 Proof.
 iIntros "(([Hstates_l _] & [Hstates_r _] & _) & [Hdeps_l Hdeps_r] &
-          [HPublicLink_consistent HPublicLink_consistent_r]) #Hk #Ht".
+          [Hconsistent_l Hconsistent_r]) #Hk #Ht".
 iSplit.
 - iIntros "%Hopen". case: Hopen => t1 Hopen.
-  by iApply (public_open_l_auth Hopen with "Hstates_l HPublicLink_consistent Hdeps_l Hk Ht").
+  by iApply (public_open_l_auth Hopen with "Hstates_l Hconsistent_l Hdeps_l Hk Ht").
 - iIntros "%Hopen". case: Hopen => t1' Hopen.
-  by iApply (public_open_r_auth Hopen with "Hstates_r HPublicLink_consistent_r Hdeps_r Hk Ht").
+  by iApply (public_open_r_auth Hopen with "Hstates_r Hconsistent_r Hdeps_r Hk Ht").
 Qed.
 
 Lemma public_open_fupd E k k' t t' :

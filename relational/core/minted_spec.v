@@ -49,22 +49,17 @@ Lemma minted_spec_TInt n : minted_spec (TInt n) ⊣⊢ True.
 Proof. by rewrite unlock nonces_of_termE /= big_sepS_empty. Qed.
 
 Lemma minted_spec_TPair t1 t2 : minted_spec (TPair t1 t2) ⊣⊢ minted_spec t1 ∧ minted_spec t2.
-Proof.
-by rewrite unlock nonces_of_termE /= !big_sepS_union_pers.
-Qed.
+Proof. by rewrite unlock nonces_of_termE /= !big_sepS_union_pers. Qed.
 
-Lemma minted_spec_TNonce a : minted_spec (TNonce a) ⊣⊢ minted_spec_loc (nonce_loc a).
-Proof.
-by rewrite unlock nonces_of_termE /= big_sepS_singleton.
-Qed.
+Lemma minted_spec_TNonce a :
+  minted_spec (TNonce a) ⊣⊢ minted_spec_loc (nonce_loc a).
+Proof. by rewrite unlock nonces_of_termE /= big_sepS_singleton. Qed.
 
 Lemma minted_spec_TKey kt t : minted_spec (TKey kt t) ⊣⊢ minted_spec t.
 Proof. by rewrite unlock nonces_of_termE /=. Qed.
 
 Lemma minted_spec_TSeal k t : minted_spec (TSeal k t) ⊣⊢ minted_spec k ∧ minted_spec t.
-Proof.
-by rewrite unlock nonces_of_termE /= !big_sepS_union_pers.
-Qed.
+Proof. by rewrite unlock nonces_of_termE /= !big_sepS_union_pers. Qed.
 
 Lemma minted_spec_THash t : minted_spec (THash t) ⊣⊢ minted_spec t.
 Proof. by rewrite unlock nonces_of_termE /=. Qed.
@@ -78,8 +73,7 @@ Proof. by rewrite unlock nonces_of_termE. Qed.
 Lemma minted_spec_TOpp t : minted_spec (TOpp t) ⊣⊢ minted_spec t.
 Proof. by rewrite unlock nonces_of_termE. Qed.
 
-Lemma all_minted_spec_TMul t1 t2 :
-  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TMul t1 t2).
+Lemma all_minted_spec_TMul t1 t2 : minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TMul t1 t2).
 Proof.
 rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
 move: l_in => /nonces_of_term_TMul_subseteq /elem_of_union [?|?].
@@ -87,8 +81,7 @@ move: l_in => /nonces_of_term_TMul_subseteq /elem_of_union [?|?].
 - by iApply "H2".
 Qed.
 
-Lemma all_minted_spec_TSum t1 t2 :
-  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TSum t1 t2).
+Lemma all_minted_spec_TSum t1 t2 : minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TSum t1 t2).
 Proof.
 rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
 move: l_in => /nonces_of_term_TSum_subseteq /elem_of_union [?|?].
@@ -99,8 +92,7 @@ Qed.
 Lemma minted_spec_TGOne : ⊢ minted_spec TGOne.
 Proof. by rewrite unlock nonces_of_term_TGOne big_sepS_empty. Qed.
 
-Lemma all_minted_spec_TGMul t1 t2 :
-  minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TGMul t1 t2).
+Lemma all_minted_spec_TGMul t1 t2 : minted_spec t1 ∧ minted_spec t2 ⊢ minted_spec (TGMul t1 t2).
 Proof.
 rewrite unlock !big_sepS_forall; iIntros "[H1 H2]" (l) "%l_in".
 move: l_in => /nonces_of_term_TGMul_subseteq /elem_of_union [?|?].
@@ -160,8 +152,7 @@ iIntros "!> %y %yv"; iApply (subterm_minted_spec with "m").
 by apply: subterm_log; apply/elem_of_atoms_frac.
 Qed.
 
-Lemma minted_spec_bases t :
-  minted_spec t ⊢ [∗ set] k ∈ bases t, minted_spec k.
+Lemma minted_spec_bases t : minted_spec t ⊢ [∗ set] k ∈ bases t, minted_spec k.
 Proof.
 iIntros "#m"; iApply big_sepS_intro; iIntros "!> %k %kt".
 by iDestruct (minted_spec_dh (proj1 (elem_of_bases k t) kt) with "m") as "[$ _]".
@@ -230,7 +221,7 @@ rewrite /mintable_spec minted_spec_TNonce. iIntros "Ha"; iSplit.
 Qed.
 
 Lemma mintable_spec_alloc_2 a t :
-□ (minted_spec a ↔ minted_spec t) -∗
+  □ (minted_spec a ↔ minted_spec t) -∗
   mintable_spec a -∗ mintable_spec t.
 Proof.
 iIntros "#[H1 H2] H".

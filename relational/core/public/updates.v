@@ -55,6 +55,22 @@ Implicit Types P : term -> term -> iProp.
 
 Section StatesUpdates.
 
+Lemma not_publicly_linked_deposit_l_intro t path tbase :
+  holds_back_chain_l t path tbase -∗ holds_token_l t ==∗
+  not_publicly_linked_deposit_l t ∗ holds_meta_l t path tbase.
+Proof.
+iIntros "chain tok". iMod (holds_meta_l_set _ path tbase with "tok") as "#meta".
+iModIntro. iSplitL; last done. iRight. iExists path, tbase. by iFrame.
+Qed.
+
+Lemma not_publicly_linked_deposit_r_intro t' path t'base :
+  holds_back_chain_r t' path t'base -∗ holds_token_r t' ==∗
+  not_publicly_linked_deposit_r t' ∗ holds_meta_r t' path t'base.
+Proof.
+iIntros "chain tok". iMod (holds_meta_r_set _ path t'base with "tok") as "#meta".
+iModIntro. iSplitL; last done. iRight. iExists path, t'base. by iFrame.
+Qed.
+
 Lemma public_states_l_extend E t t' :
   ↑cryptisN ⊆ E →
   hypercryptis_ctx -∗
@@ -65,8 +81,8 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hdep Htt".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & Hstates_r & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_fresh states_l t with "Hmeta_states_l Htt") as "%Hfresh".
 iMod (own_update with "Hstates_l") as "[Hstates_l Hstates_frag_t]".
 { apply auth_update_alloc.
@@ -76,9 +92,9 @@ iMod (own_update with "Hstates_l") as "[Hstates_l Hstates_frag_t]".
 iDestruct "Hstates_frag_t" as "[[Hstates_t_frag Hstates_t_frag'] Hstates_frag_t]".
 iMod (states_meta_l_set with "Htt") as "#Hmeta_states_t".
 iModIntro. iSplitR "Hstates_frag_t Hstates_t_frag'"; last by iFrame "∗#".
-iAssert (states_l_deposits (<[t := Pending t']> states_l))
-  with "[Hdep Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert //. iFrame. }
+iAssert (states_l_deposit (<[t := Pending t']> states_l))
+  with "[Hdep Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert //. iFrame. }
 iModIntro. iExists (<[t := Pending t']> states_l), states_r.
 iFrame. iFrame "#".
 iSplitL "Hstates_l Hstates_l_frag Hstates_t_frag".
@@ -88,7 +104,7 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_t_frag".
     iFrame "#". }
 iIntros (??) "%Hstates".
 rewrite lookup_insert in Hstates; case_decide; first naive_solver.
-by iApply "HPublicLink_consistent".
+by iApply "Hconsistent_l".
 Qed.
 
 Lemma public_states_r_extend E t t' :
@@ -101,8 +117,8 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hdep Htts".
 iInv "Hinv" as ">(%states_l & %states_r &
                   (Hstates_l & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_r_fresh states_r t' with "Hmeta_states_r Htts") as "%Hfresh".
 iMod (own_update with "Hstates_r") as "[Hstates_r Hstates_frag_t']".
 { apply auth_update_alloc.
@@ -112,9 +128,9 @@ iMod (own_update with "Hstates_r") as "[Hstates_r Hstates_frag_t']".
 iDestruct "Hstates_frag_t'" as "[[Hstates_t'_frag Hstates_t'_frag'] Hstates_frag_t']".
 iMod (states_meta_r_set with "Htts") as "#Hmeta_states_t'".
 iModIntro. iSplitR "Hstates_frag_t' Hstates_t'_frag'"; last by iFrame "∗#".
-iAssert (states_r_deposits (<[t' := Pending t]> states_r))
-  with "[Hdep Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert //. iFrame. }
+iAssert (states_r_deposit (<[t' := Pending t]> states_r))
+  with "[Hdep Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert //. iFrame. }
 iModIntro. iExists states_l, (<[t' := Pending t]> states_r).
 iFrame. iFrame "#".
 iSplitL "Hstates_r Hstates_r_frag Hstates_t'_frag".
@@ -124,7 +140,7 @@ iSplitL "Hstates_r Hstates_r_frag Hstates_t'_frag".
     iFrame "#". }
 iIntros (??) "%Hstates".
 rewrite lookup_insert in Hstates; case_decide; first naive_solver.
-by iApply "HPublicLink_consistent_r".
+by iApply "Hconsistent_r".
 Qed.
 
 Lemma linked_extend E t t' :
@@ -151,11 +167,11 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hl_frac".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & Hstates_r & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_pending_in_l_lookup with "Hstates_l Hl_frac") as "%Hpltt'".
 iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hstates_l_frag") as "[Hl_frac2 Hstates_l_frag]".
-iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposits_l") as "[Hdep_t Hdeposits_l]".
+iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposit_l") as "[Hdep_t Hdeposit_l]".
 iCombine "Hl_frac Hl_frac2" as "Hl".
 iMod (own_update_2 with "Hstates_l Hl") as "[Hstates_l Hl]".
 { apply auth_update.
@@ -166,9 +182,9 @@ iMod (own_update_2 with "Hstates_l Hl") as "[Hstates_l Hl]".
   apply state_local_update_lock_Secret. }
 iDestruct "Hl" as "[_ #Hl]".
 iModIntro. iSplitL; last by iFrame "#".
-iAssert (states_l_deposits (<[t := Secret]> states_l))
-  with "[Hdep_t Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert_delete. iFrame. }
+iAssert (states_l_deposit (<[t := Secret]> states_l))
+  with "[Hdep_t Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert_delete. iFrame. }
 iModIntro. iExists (<[t := Secret]> states_l), states_r.
 rewrite /public_inv. iFrame. iFrame "#".
 iSplitL "Hstates_l Hstates_l_frag".
@@ -176,7 +192,7 @@ iSplitL "Hstates_l Hstates_l_frag".
   iFrame. iFrame "#". }
 iIntros (??) "%Hstates".
 rewrite lookup_insert in Hstates; case_decide; first naive_solver.
-by iApply "HPublicLink_consistent".
+by iApply "Hconsistent_l".
 Qed.
 
 Lemma public_lock_Secret_r E t t' :
@@ -188,11 +204,11 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hr_frac".
 iInv "Hinv" as ">(%states_l & %states_r &
                   (Hstates_l & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_r_pending_in_r_lookup with "Hstates_r Hr_frac") as "%Hprtt'".
 iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hstates_r_frag") as "[Hr_frac2 Hstates_r_frag]".
-iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposits_r") as "[Hdep_t' Hdeposits_r]".
+iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposit_r") as "[Hdep_t' Hdeposit_r]".
 iCombine "Hr_frac Hr_frac2" as "Hr".
 iMod (own_update_2 with "Hstates_r Hr") as "[Hstates_r Hr]".
 { apply auth_update.
@@ -203,9 +219,9 @@ iMod (own_update_2 with "Hstates_r Hr") as "[Hstates_r Hr]".
   apply state_local_update_lock_Secret. }
 iDestruct "Hr" as "[_ #Hr]".
 iModIntro. iSplitL; last by iFrame "#".
-iAssert (states_r_deposits (<[t' := Secret]> states_r))
-  with "[Hdep_t' Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert_delete. iFrame. }
+iAssert (states_r_deposit (<[t' := Secret]> states_r))
+  with "[Hdep_t' Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert_delete. iFrame. }
 iModIntro. iExists states_l, (<[t' := Secret]> states_r).
 rewrite /public_inv. iFrame. iFrame "#".
 iSplitL "Hstates_r Hstates_r_frag".
@@ -213,7 +229,7 @@ iSplitL "Hstates_r Hstates_r_frag".
   iFrame. iFrame "#". }
 iIntros (??) "%Hstates".
 rewrite lookup_insert in Hstates; case_decide; first naive_solver.
-by iApply "HPublicLink_consistent_r".
+by iApply "Hconsistent_r".
 Qed.
 
 Lemma public_secret_l E t :
@@ -288,14 +304,14 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hlink_pub Hsl Hsr Hheld_l Hheld_r Hl_frac Hr_frac".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_pending_in_l_lookup with "Hstates_l Hl_frac") as "%Hpltt'".
 iPoseProof (states_r_pending_in_r_lookup with "Hstates_r Hr_frac") as "%Hprtt'".
 iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hstates_l_frag") as "[Hl_frac2 Hstates_l_frag]".
 iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hstates_r_frag") as "[Hr_frac2 Hstates_r_frag]".
-iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposits_l") as "[Hdep_t Hdeposits_l]".
-iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposits_r") as "[Hdep_t' Hdeposits_r]".
+iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposit_l") as "[Hdep_t Hdeposit_l]".
+iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposit_r") as "[Hdep_t' Hdeposit_r]".
 iCombine "Hl_frac Hl_frac2" as "Hl". iCombine "Hr_frac Hr_frac2" as "Hr".
 iMod (own_update_2 with "Hstates_l Hl") as "[Hstates_l Hl]".
 { apply auth_update.
@@ -312,12 +328,12 @@ iMod (own_update_2 with "Hstates_r Hr") as "[Hstates_r Hr]".
   apply state_core_id_local_update.
   apply state_local_update_lock_PublicLink. }
 iDestruct "Hl" as "[_ #Hl]". iDestruct "Hr" as "[_ #Hr]".
-iAssert (states_l_deposits (<[t := PublicLink t']> states_l))
-  with "[Hsl Hheld_l Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert_delete. iFrame. }
-iAssert (states_r_deposits (<[t' := PublicLink t]> states_r))
-  with "[Hsr Hheld_r Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert_delete. iFrame. }
+iAssert (states_l_deposit (<[t := PublicLink t']> states_l))
+  with "[Hsl Hheld_l Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert_delete. iFrame. }
+iAssert (states_r_deposit (<[t' := PublicLink t]> states_r))
+  with "[Hsr Hheld_r Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert_delete. iFrame. }
 iModIntro. iSplitL; last by iFrame "#".
 iModIntro. iExists (<[t := PublicLink t']> states_l), (<[t' := PublicLink t]> states_r).
 rewrite /public_inv /states_auth_l /states_auth_r.
@@ -328,15 +344,15 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_r Hstates_r_frag".
   - rewrite /states_auth_r fmap_insert big_sepM_insert_delete. iFrame.
   - rewrite !dom_insert_lookup_L //. iFrame "#". }
 iDestruct ("Hlink_pub" with "[]") as "#Hpub_tt'"; first by iFrame "#".
-iSplitL "HPublicLink_consistent".
+iSplitL "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent".
+  + by iApply "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent_r".
+  + by iApply "Hconsistent_r".
 Qed.
 
 Lemma public_lock_PublicLink_base E t t' path tbase path' t'base :
@@ -367,8 +383,8 @@ iIntros (HE Ht Ht') "#(_ & _ & Hinv) #Hmeta #Hmeta' Hpub_t Hpub_base Hsl Hsr Hhe
   Hl_frac Hr_frac Hsl_base Hsr_base Hheld_base Hheld_base' Htt Htts".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_pending_in_l_lookup with "Hstates_l Hl_frac") as "%Hpltt'".
 iPoseProof (states_r_pending_in_r_lookup with "Hstates_r Hr_frac") as "%Hprtt'".
 iPoseProof (states_l_fresh states_l tbase with "Hmeta_states_l Htt") as "%Hfresh_l".
@@ -377,12 +393,14 @@ have Hne_l : t ≠ tbase by move=> e; rewrite -e Hpltt' in Hfresh_l.
 have Hne_r : t' ≠ t'base by move=> e; rewrite -e Hprtt' in Hfresh_r.
 iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hstates_l_frag") as "[Hl_frac2 Hstates_l_frag]".
 iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hstates_r_frag") as "[Hr_frac2 Hstates_r_frag]".
-iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposits_l") as "[Hdep_t Hdeposits_l]".
-iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposits_r") as "[Hdep_t' Hdeposits_r]".
-iDestruct (not_publicly_linked_deposit_l_holds_back_chain_l path tbase Ht with "Hmeta Hdep_t")
-  as "(_ & Hpath & Hbase)".
-iDestruct (not_publicly_linked_deposit_r_holds_back_chain_r path' t'base Ht' with "Hmeta' Hdep_t'")
-  as "(_ & Hpath' & Hbase')".
+iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposit_l") as "[Hdep_t Hdeposit_l]".
+iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposit_r") as "[Hdep_t' Hdeposit_r]".
+iDestruct "Hdep_t" as "[%Hn|(%path1 & %tbase1 & (_ & Hpath & Hbase) & Hmeta1)]";
+  first by case: (Ht Hn).
+iDestruct (holds_meta_l_agree with "Hmeta Hmeta1") as %[<- <-].
+iDestruct "Hdep_t'" as "[%Hn|(%path1' & %t'base1 & (_ & Hpath' & Hbase') & Hmeta1')]";
+  first by case: (Ht' Hn).
+iDestruct (holds_meta_r_agree with "Hmeta' Hmeta1'") as %[<- <-].
 iDestruct "Hbase" as "[#Hsec|[_ Hhold]]".
 { iDestruct (states_l_secret_in_l_lookup with "Hstates_l Hsec") as %Hsec.
   by rewrite Hfresh_l in Hsec. }
@@ -431,14 +449,14 @@ have Hfresh_l' : <[t := PublicLink t']> states_l !! tbase = None
   by rewrite lookup_insert_ne.
 have Hfresh_r' : <[t' := PublicLink t]> states_r !! t'base = None
   by rewrite lookup_insert_ne.
-iAssert (states_l_deposits
+iAssert (states_l_deposit
            (<[tbase := PublicLink t'base]> (<[t := PublicLink t']> states_l)))
-  with "[Hsl Hheld_l Hdeposits_l Hsl_base Hheld_base]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert // big_sepM_insert_delete. iFrame. }
-iAssert (states_r_deposits
+  with "[Hsl Hheld_l Hdeposit_l Hsl_base Hheld_base]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert // big_sepM_insert_delete. iFrame. }
+iAssert (states_r_deposit
            (<[t'base := PublicLink tbase]> (<[t' := PublicLink t]> states_r)))
-  with "[Hsr Hheld_r Hdeposits_r Hsr_base Hheld_base']" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert // big_sepM_insert_delete. iFrame. }
+  with "[Hsr Hheld_r Hdeposit_r Hsr_base Hheld_base']" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert // big_sepM_insert_delete. iFrame. }
 iModIntro. iSplitR "Hpath Hpath'"; last by iFrame "#∗".
 iModIntro.
 iExists (<[tbase := PublicLink t'base]> (<[t := PublicLink t']> states_l)),
@@ -454,17 +472,17 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_r Hstates_r_frag".
       rewrite big_sepS_insert; last by apply not_elem_of_dom. by iFrame "#".
     + rewrite dom_insert_L dom_insert_lookup_L; last by eexists.
       rewrite big_sepS_insert; last by apply not_elem_of_dom. by iFrame "#". }
-iSplitL "HPublicLink_consistent".
+iSplitL "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite !lookup_insert in Hstates; repeat case_decide; subst.
   + by injection Hstates as <-.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent".
+  + by iApply "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite !lookup_insert in Hstates; repeat case_decide; subst.
   + by injection Hstates as <-.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent_r".
+  + by iApply "Hconsistent_r".
 Qed.
 
 Lemma public_lock_PublicLink_l E t t' :
@@ -482,12 +500,12 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hlink_pub Hsl Hsr Hheld_l Hheld_r Hl_frac Htts".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_pending_in_l_lookup with "Hstates_l Hl_frac") as "%Hpltt'".
 iPoseProof (states_r_fresh states_r t' with "Hmeta_states_r Htts") as "%Hfresh".
 iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hstates_l_frag") as "[Hl_frac2 Hstates_l_frag]".
-iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposits_l") as "[Hdep_t Hdeposits_l]".
+iDestruct (big_sepM_delete _ _ t _ Hpltt' with "Hdeposit_l") as "[Hdep_t Hdeposit_l]".
 iCombine "Hl_frac Hl_frac2" as "Hl".
 iMod (states_meta_r_set with "Htts") as "#Hmeta_states_t'".
 iMod (own_update_2 with "Hstates_l Hl") as "[Hstates_l Hl]".
@@ -503,12 +521,12 @@ iMod (own_update with "Hstates_r") as "[Hstates_r Hr]".
     last by apply auth_both_valid.
   rewrite lookup_fmap Hfresh //. }
 iDestruct "Hl" as "[_ #Hl]". iDestruct "Hr" as "[_ #Hr]".
-iAssert (states_l_deposits (<[t := PublicLink t']> states_l))
-  with "[Hsl Hheld_l Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert_delete. iFrame. }
-iAssert (states_r_deposits (<[t' := PublicLink t]> states_r))
-  with "[Hsr Hheld_r Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert //. iFrame. }
+iAssert (states_l_deposit (<[t := PublicLink t']> states_l))
+  with "[Hsl Hheld_l Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert_delete. iFrame. }
+iAssert (states_r_deposit (<[t' := PublicLink t]> states_r))
+  with "[Hsr Hheld_r Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert //. iFrame. }
 iModIntro. iSplitL; last by iFrame "#".
 iModIntro. iExists (<[t := PublicLink t']> states_l), (<[t' := PublicLink t]> states_r).
 rewrite /public_inv /states_auth_l /states_auth_r.
@@ -521,15 +539,15 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_r Hstates_r_frag".
       last by apply not_elem_of_dom.
     iFrame "#". }
 iDestruct ("Hlink_pub" with "[]") as "#Hpub_tt'"; first by iFrame "#".
-iSplitL "HPublicLink_consistent".
+iSplitL "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent".
+  + by iApply "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent_r".
+  + by iApply "Hconsistent_r".
 Qed.
 
 Lemma public_lock_PublicLink_r E t t' :
@@ -547,12 +565,12 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hlink_pub Hsl Hsr Hheld_l Hheld_r Htt Hr_frac".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_fresh states_l t with "Hmeta_states_l Htt") as "%Hfresh".
 iPoseProof (states_r_pending_in_r_lookup with "Hstates_r Hr_frac") as "%Hprtt'".
 iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hstates_r_frag") as "[Hr_frac2 Hstates_r_frag]".
-iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposits_r") as "[Hdep_t' Hdeposits_r]".
+iDestruct (big_sepM_delete _ _ t' _ Hprtt' with "Hdeposit_r") as "[Hdep_t' Hdeposit_r]".
 iMod (states_meta_l_set with "Htt") as "#Hmeta_states_t".
 iCombine "Hr_frac Hr_frac2" as "Hr".
 iMod (own_update with "Hstates_l") as "[Hstates_l Hl]".
@@ -568,12 +586,12 @@ iMod (own_update_2 with "Hstates_r Hr") as "[Hstates_r Hr]".
   apply state_core_id_local_update.
   apply state_local_update_lock_PublicLink. }
 iDestruct "Hr" as "[_ #Hr]". iDestruct "Hl" as "[_ #Hl]".
-iAssert (states_l_deposits (<[t := PublicLink t']> states_l))
-  with "[Hsl Hheld_l Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert //. iFrame. }
-iAssert (states_r_deposits (<[t' := PublicLink t]> states_r))
-  with "[Hsr Hheld_r Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert_delete. iFrame. }
+iAssert (states_l_deposit (<[t := PublicLink t']> states_l))
+  with "[Hsl Hheld_l Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert //. iFrame. }
+iAssert (states_r_deposit (<[t' := PublicLink t]> states_r))
+  with "[Hsr Hheld_r Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert_delete. iFrame. }
 iModIntro. iSplitL; last by iFrame "#".
 iModIntro. iExists (<[t := PublicLink t']> states_l), (<[t' := PublicLink t]> states_r).
 rewrite /public_inv /states_auth_l /states_auth_r.
@@ -585,15 +603,15 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_r Hstates_r_frag".
   - rewrite dom_insert_L big_sepS_insert; last by apply not_elem_of_dom.
     rewrite dom_insert_lookup_L //. iFrame "#". }
 iDestruct ("Hlink_pub" with "[]") as "#Hpub_tt'"; first by iFrame "#".
-iSplitL "HPublicLink_consistent".
+iSplitL "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent".
+  + by iApply "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent_r".
+  + by iApply "Hconsistent_r".
 Qed.
 
 Lemma public_extend E t t' :
@@ -611,8 +629,8 @@ Proof.
 iIntros (HE) "#(_ & _ & Hinv) Hlink_pub Hsl Hsr Hheld_l Hheld_r Htt Htts".
 iInv "Hinv" as ">(%states_l & %states_r &
                   ([Hstates_l Hstates_l_frag] & [Hstates_r Hstates_r_frag] & #Hmeta_states_l & #Hmeta_states_r) &
-                  [Hdeposits_l Hdeposits_r] &
-                  [HPublicLink_consistent HPublicLink_consistent_r])".
+                  [Hdeposit_l Hdeposit_r] &
+                  [Hconsistent_l Hconsistent_r])".
 iPoseProof (states_l_fresh states_l t with "Hmeta_states_l Htt") as "%Hfresh_l".
 iPoseProof (states_r_fresh states_r t' with "Hmeta_states_r Htts") as "%Hfresh_r".
 iMod (states_meta_l_set with "Htt") as "#Hmeta_states_t".
@@ -628,12 +646,12 @@ iMod (own_update with "Hstates_r") as "[Hstates_r Hr]".
     last by apply auth_both_valid.
   rewrite lookup_fmap Hfresh_r //. }
 iDestruct "Hl" as "[_ #Hl]". iDestruct "Hr" as "[_ #Hr]".
-iAssert (states_l_deposits (<[t := PublicLink t']> states_l))
-  with "[Hsl Hheld_l Hdeposits_l]" as "Hdeposits_l".
-{ rewrite /states_l_deposits big_sepM_insert //. iFrame. }
-iAssert (states_r_deposits (<[t' := PublicLink t]> states_r))
-  with "[Hsr Hheld_r Hdeposits_r]" as "Hdeposits_r".
-{ rewrite /states_r_deposits big_sepM_insert //. iFrame. }
+iAssert (states_l_deposit (<[t := PublicLink t']> states_l))
+  with "[Hsl Hheld_l Hdeposit_l]" as "Hdeposit_l".
+{ rewrite /states_l_deposit big_sepM_insert //. iFrame. }
+iAssert (states_r_deposit (<[t' := PublicLink t]> states_r))
+  with "[Hsr Hheld_r Hdeposit_r]" as "Hdeposit_r".
+{ rewrite /states_r_deposit big_sepM_insert //. iFrame. }
 iModIntro. iSplitL; last by iFrame "#".
 iModIntro. iExists (<[t := PublicLink t']> states_l), (<[t' := PublicLink t]> states_r).
 rewrite /public_inv /states_auth_l /states_auth_r.
@@ -645,15 +663,15 @@ iSplitL "Hstates_l Hstates_l_frag Hstates_r Hstates_r_frag".
   - rewrite !dom_insert_L !big_sepS_insert; try by apply not_elem_of_dom.
     iFrame "#". }
 iDestruct ("Hlink_pub" with "[]") as "#Hpub_tt'"; first by iFrame "#".
-iSplitL "HPublicLink_consistent".
+iSplitL "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent".
+  + by iApply "Hconsistent_l".
 - iIntros (??) "%Hstates".
   rewrite lookup_insert in Hstates; case_decide; subst.
   + by injection Hstates as <-.
-  + by iApply "HPublicLink_consistent_r".
+  + by iApply "Hconsistent_r".
 Qed.
 
 End StatesUpdates.
@@ -674,9 +692,9 @@ iInv "Hinv" as ">(%states_l & %states_r &
                   [Hpublicly_linked_deposit_l Hpublicly_linked_deposit_r] & Hrest)".
 iDestruct (states_l_publicly_linked_in_l_lookup with "Hstates_l Hl") as %Hc.
 iDestruct (big_sepM_delete _ _ _ _ Hc with "Hpublicly_linked_deposit_l") as "[[He Hheld] Hothers]".
-iAssert (holds_back_key_l t (TKey AEnc s) ∗ states_l_deposits states_l)%I
+iAssert (holds_back_key_l t (TKey AEnc s) ∗ states_l_deposit states_l)%I
   with "[He Hheld Hothers Hseal]" as "[Hkey Hpublicly_linked_deposit_l]".
-{ rewrite /states_l_deposits (big_sepM_delete _ states_l _ _ Hc).
+{ rewrite /states_l_deposit (big_sepM_delete _ states_l _ _ Hc).
   iFrame "Hothers Hheld".
   iSimpl in "He"; iSimpl; iDestruct "He" as "[[_ Hseal']|[_ Hkey]]".
   - iDestruct (term_token_disj with "Hseal Hseal'") as %Hdisj; exfalso;
@@ -700,9 +718,9 @@ iInv "Hinv" as ">(%states_l & %states_r &
                   [Hpublicly_linked_deposit_l Hpublicly_linked_deposit_r] & Hrest)".
 iDestruct (states_r_publicly_linked_in_r_lookup with "Hstates_r Hl") as %Hc.
 iDestruct (big_sepM_delete _ _ _ _ Hc with "Hpublicly_linked_deposit_r") as "[[He Hheld] Hothers]".
-iAssert (holds_back_key_r t' (TKey AEnc s') ∗ states_r_deposits states_r)%I
+iAssert (holds_back_key_r t' (TKey AEnc s') ∗ states_r_deposit states_r)%I
   with "[He Hheld Hothers Hseal]" as "[Hkey Hpublicly_linked_deposit_r]".
-{ rewrite /states_r_deposits (big_sepM_delete _ states_r _ _ Hc).
+{ rewrite /states_r_deposit (big_sepM_delete _ states_r _ _ Hc).
   iFrame "Hothers Hheld".
   iSimpl in "He"; iSimpl; iDestruct "He" as "[[_ Hseal']|[_ Hkey]]".
   - iDestruct (term_token_spec_disj with "Hseal Hseal'") as %Hdisj; exfalso;
@@ -726,9 +744,9 @@ iInv "Hinv" as ">(%states_l & %states_r &
                   [Hpublicly_linked_deposit_l Hpublicly_linked_deposit_r] & Hrest)".
 iDestruct (states_l_publicly_linked_in_l_lookup with "Hstates_l Hl") as %Hc.
 iDestruct (big_sepM_delete _ _ _ _ Hc with "Hpublicly_linked_deposit_l") as "[[He Hheld] Hothers]".
-iAssert (holds_back_key_l t (TKey SEnc s) ∗ states_l_deposits states_l)%I
+iAssert (holds_back_key_l t (TKey SEnc s) ∗ states_l_deposit states_l)%I
   with "[He Hheld Hothers Hseal]" as "[Hkey Hpublicly_linked_deposit_l]".
-{ rewrite /states_l_deposits (big_sepM_delete _ states_l _ _ Hc).
+{ rewrite /states_l_deposit (big_sepM_delete _ states_l _ _ Hc).
   iFrame "Hothers Hheld".
   iSimpl in "He"; iSimpl; iDestruct "He" as "[[_ Hseal']|[_ Hkey]]".
   - iDestruct (term_token_disj with "Hseal Hseal'") as %Hdisj; exfalso;
@@ -752,9 +770,9 @@ iInv "Hinv" as ">(%states_l & %states_r &
                   [Hpublicly_linked_deposit_l Hpublicly_linked_deposit_r] & Hrest)".
 iDestruct (states_r_publicly_linked_in_r_lookup with "Hstates_r Hl") as %Hc.
 iDestruct (big_sepM_delete _ _ _ _ Hc with "Hpublicly_linked_deposit_r") as "[[He Hheld] Hothers]".
-iAssert (holds_back_key_r t' (TKey SEnc s') ∗ states_r_deposits states_r)%I
+iAssert (holds_back_key_r t' (TKey SEnc s') ∗ states_r_deposit states_r)%I
   with "[He Hheld Hothers Hseal]" as "[Hkey Hpublicly_linked_deposit_r]".
-{ rewrite /states_r_deposits (big_sepM_delete _ states_r _ _ Hc).
+{ rewrite /states_r_deposit (big_sepM_delete _ states_r _ _ Hc).
   iFrame "Hothers Hheld".
   iSimpl in "He"; iSimpl; iDestruct "He" as "[[_ Hseal']|[_ Hkey]]".
   - iDestruct (term_token_spec_disj with "Hseal Hseal'") as %Hdisj; exfalso;

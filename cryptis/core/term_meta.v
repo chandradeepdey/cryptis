@@ -13,6 +13,8 @@ Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
 
+Abbreviation metaN := (nroot.@"cryptis".@"meta").
+
 Class term_metaGpreS Σ : Type := TermMetaGPreS {
   #[local] term_meta_meta :: metaGS Σ;
   #[local] term_meta_names :: ghost_mapG Σ term gname;
@@ -43,7 +45,7 @@ Definition term_meta_inv `{!term_metaGS Σ} : iProp :=
     [∗ set] t ∈ dom names, minted t.
 
 Definition term_meta_ctx `{!term_metaGS Σ} : iProp :=
-  inv (nroot.@"cryptis".@"meta") term_meta_inv.
+  inv metaN term_meta_inv.
 
 Lemma term_metaGS_alloc E :
   term_metaGpreS Σ →
@@ -381,11 +383,11 @@ Qed.
 Context `{!HasTermMetaCtx ctx}.
 
 Lemma term_token_alloc (T : gset term) (P Q : iProp) E :
-  ↑nroot.@"cryptis".@"meta" ⊆ E →
+  ↑metaN ⊆ E →
   ctx -∗
   (∀ t, ⌜t ∈ T⌝ -∗ P -∗ minted t -∗ False) -∗
   (∀ t, ⌜t ∈ T⌝ -∗ Q -∗ minted t) -∗
-  (P ∧ |={E ∖ ↑nroot.@"cryptis".@"meta"}=> Q) ={E}=∗
+  (P ∧ |={E ∖ ↑metaN}=> Q) ={E}=∗
   Q ∗ [∗ set] t ∈ T, term_token t ⊤.
 Proof.
 iIntros "%sub ctx H1 H2 H3".

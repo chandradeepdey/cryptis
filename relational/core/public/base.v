@@ -286,39 +286,43 @@ Definition publicly_linked_deposit_r t t' : iProp :=
   | _, _ => True
   end.
 
-Definition states_l_deposits states_l : iProp :=
+Definition states_l_deposit states_l : iProp :=
   [∗ map] t ↦ st ∈ states_l,
     match st with
     | PublicLink t' => publicly_linked_deposit_l t t' ∗ not_held_back_l t
     | _ => not_publicly_linked_deposit_l t
     end.
 
-Definition states_r_deposits states_r : iProp :=
+Definition states_r_deposit states_r : iProp :=
   [∗ map] t' ↦ st ∈ states_r,
     match st with
     | PublicLink t => publicly_linked_deposit_r t t' ∗ not_held_back_r t'
     | _ => not_publicly_linked_deposit_r t'
     end.
 
-Definition states_deposits states_l states_r : iProp :=
-  states_l_deposits states_l ∗ states_r_deposits states_r.
+Definition states_deposit states_l states_r : iProp :=
+  states_l_deposit states_l ∗ states_r_deposit states_r.
 
-Definition public_PublicLink_l_consistent states_l : iProp :=
-  ∀ t t', ⌜states_l !! t = Some (PublicLink t')⌝ → public t t'.
+Definition states_l_publicly_linked_consistent states_l : iProp :=
+  ∀ t t', ⌜states_l !! t = Some (PublicLink t')⌝ → PUB⟨t, t'⟩.
 
-Definition public_PublicLink_r_consistent states_r : iProp :=
-  ∀ t t', ⌜states_r !! t' = Some (PublicLink t)⌝ → public t t'.
+Definition states_r_publicly_linked_consistent states_r : iProp :=
+  ∀ t t', ⌜states_r !! t' = Some (PublicLink t)⌝ → PUB⟨t, t'⟩.
 
-Definition public_PublicLink_consistent states_l states_r : iProp :=
-  public_PublicLink_l_consistent states_l ∗ public_PublicLink_r_consistent states_r.
+Definition states_publicly_linked_consistent states_l states_r : iProp :=
+  states_l_publicly_linked_consistent states_l ∗
+  states_r_publicly_linked_consistent states_r.
 
 Definition public_inv states_l states_r : iProp :=
   states_inv states_l states_r ∗
-  states_deposits states_l states_r ∗
-  public_PublicLink_consistent states_l states_r.
+  states_deposit states_l states_r ∗
+  states_publicly_linked_consistent states_l states_r.
 
 Definition public_ctx : iProp :=
   inv cryptisN (∃ states_l states_r, public_inv states_l states_r).
+
+Definition hypercryptis_ctx : iProp :=
+  term_meta_ctx ∗ term_meta_spec_ctx ∗ public_ctx.
 
 #[global] Instance not_publicly_linked_deposit_l_timeless t :
   Timeless (not_publicly_linked_deposit_l t).
@@ -328,42 +332,8 @@ Proof. rewrite /not_publicly_linked_deposit_l /holds_back_chain_l /holds_back_l.
   Timeless (not_publicly_linked_deposit_r t').
 Proof. rewrite /not_publicly_linked_deposit_r /holds_back_chain_r /holds_back_r. apply _. Qed.
 
-Lemma not_publicly_linked_deposit_l_holds_back_chain_l t path tbase :
-  ¬ is_nonce t →
-  holds_meta_l t path tbase -∗ not_publicly_linked_deposit_l t -∗
-  holds_back_chain_l t path tbase.
-Proof.
-iIntros (Ht) "#meta [%Hn|(%path1 & %tbase1 & chain & meta1)]"; first by case: (Ht Hn).
-by iDestruct (holds_meta_l_agree with "meta meta1") as %[-> ->].
-Qed.
-
-Lemma not_publicly_linked_deposit_r_holds_back_chain_r t' path t'base :
-  ¬ is_nonce t' →
-  holds_meta_r t' path t'base -∗ not_publicly_linked_deposit_r t' -∗
-  holds_back_chain_r t' path t'base.
-Proof.
-iIntros (Ht) "#meta [%Hn|(%path1 & %t'base1 & chain & meta1)]"; first by case: (Ht Hn).
-by iDestruct (holds_meta_r_agree with "meta meta1") as %[-> ->].
-Qed.
-
-Lemma not_publicly_linked_deposit_l_intro t path tbase :
-  holds_back_chain_l t path tbase -∗ holds_token_l t ==∗
-  not_publicly_linked_deposit_l t ∗ holds_meta_l t path tbase.
-Proof.
-iIntros "chain tok". iMod (holds_meta_l_set _ path tbase with "tok") as "#meta".
-iModIntro. iSplitL; last done. iRight. iExists path, tbase. by iFrame.
-Qed.
-
-Lemma not_publicly_linked_deposit_r_intro t' path t'base :
-  holds_back_chain_r t' path t'base -∗ holds_token_r t' ==∗
-  not_publicly_linked_deposit_r t' ∗ holds_meta_r t' path t'base.
-Proof.
-iIntros "chain tok". iMod (holds_meta_r_set _ path t'base with "tok") as "#meta".
-iModIntro. iSplitL; last done. iRight. iExists path, t'base. by iFrame.
-Qed.
-
-#[global] Instance states_l_deposits_timeless states_l :
-  Timeless (states_l_deposits states_l).
+#[global] Instance states_l_deposit_timeless states_l :
+  Timeless (states_l_deposit states_l).
 Proof.
 apply big_sepM_timeless => t st.
 rewrite /publicly_linked_deposit_l /holds_back_key_l /key_not_held_back_l /seal_release_l
@@ -371,17 +341,14 @@ rewrite /publicly_linked_deposit_l /holds_back_key_l /key_not_held_back_l /seal_
 repeat case_match; apply _.
 Qed.
 
-#[global] Instance states_r_deposits_timeless states_r :
-  Timeless (states_r_deposits states_r).
+#[global] Instance states_r_deposit_timeless states_r :
+  Timeless (states_r_deposit states_r).
 Proof.
 apply big_sepM_timeless => t' st.
 rewrite /publicly_linked_deposit_r /holds_back_key_r /key_not_held_back_r /seal_release_r
   /not_held_back_r.
 repeat case_match; apply _.
 Qed.
-
-Definition hypercryptis_ctx : iProp :=
-  term_meta_ctx ∗ term_meta_spec_ctx ∗ public_ctx.
 
 #[global] Instance hypercryptis_ctx_has_term_meta_ctx : HasTermMetaCtx hypercryptis_ctx.
 Proof. split; last apply _. by iIntros "#[H _]". Qed.
@@ -395,7 +362,6 @@ End Public.
 
 Notation "PUB⟨ a , b ⟩" := (public a b)
   (at level 0, no associativity, format "PUB⟨ a , b ⟩").
-
 
 Lemma publicGS_alloc `{!relocG Σ} E :
   publicGpreS Σ →
@@ -417,8 +383,8 @@ iMod (inv_alloc cryptisN _
 iModIntro. iExists ∅, ∅.
 rewrite /public_inv /states_inv
         /states_auth_l /states_auth_r
-        /states_deposits
-        /states_l_deposits /states_r_deposits
+        /states_deposit
+        /states_l_deposit /states_r_deposit
         !fmap_empty !dom_empty_L !big_sepM_empty !big_sepS_empty.
 iFrame. rewrite !left_id.
 iSplit.

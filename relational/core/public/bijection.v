@@ -66,7 +66,7 @@ Qed.
   (∀ x, tsize x < tsize tsup → m !! x = states_l !! x) →
   subterm_path t path tbase →
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits m -∗
+  states_l_deposit m -∗
   ([∗ list] t1 ∈ path, holds_back_l tsup t1) -∗
   ∀ t', same_shape public t t' -∗ ∃ t'base, PUB⟨tbase, t'base⟩.
 Proof.
@@ -89,7 +89,7 @@ Qed.
   (∀ x, tsize x < tsize t'sup → m !! x = states_r !! x) →
   subterm_path t' path t'base →
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits m -∗
+  states_r_deposit m -∗
   ([∗ list] t1' ∈ path, holds_back_r t'sup t1') -∗
   ∀ t, same_shape public t t' -∗ ∃ tbase, PUB⟨tbase, t'base⟩.
 Proof.
@@ -110,7 +110,7 @@ Qed.
 #[local] Lemma not_PublicLink_not_public_l states_l m t :
   (∀ x, tsize x ≤ tsize t → m !! x = states_l !! x) →
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits m -∗
+  states_l_deposit m -∗
   ∀ st, ⌜states_l !! t = Some st ∧ not_PublicLink st⌝ →
   ∀ t', PUB⟨t, t'⟩ -∗ False.
 Proof.
@@ -153,7 +153,7 @@ Qed.
 #[local] Lemma not_PublicLink_not_public_r states_r m t' :
   (∀ x, tsize x ≤ tsize t' → m !! x = states_r !! x) →
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits m -∗
+  states_r_deposit m -∗
   ∀ st, ⌜states_r !! t' = Some st ∧ not_PublicLink st⌝ →
   ∀ t, PUB⟨t, t'⟩ -∗ False.
 Proof.
@@ -195,7 +195,7 @@ Qed.
 
 Lemma secret_in_l_public states_l {t t'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
+  states_l_deposit states_l -∗
   secret_in_l t -∗ PUB⟨t, t'⟩ -∗ False.
 Proof.
 iIntros "Hstates Hdeps Hs Ht".
@@ -205,7 +205,7 @@ Qed.
 
 Lemma secret_in_r_public states_r {t t'} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits states_r -∗
+  states_r_deposit states_r -∗
   secret_in_r t' -∗ PUB⟨t, t'⟩ -∗ False.
 Proof.
 iIntros "Hstates Hdeps Hs Ht".
@@ -242,7 +242,7 @@ Lemma public_TSeal_l_open states_l {k t k' t' dk dk'} :
   | _ => False
   end →
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
+  states_l_deposit states_l -∗
   publicly_linked_in_l (TSeal k t) (TSeal k' t') -∗
   PUB⟨dk, dk'⟩ -∗
   PUB⟨t, t'⟩.
@@ -275,7 +275,7 @@ Lemma public_TSeal_r_open states_r {k t k' t' dk dk'} :
   | _ => False
   end →
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits states_r -∗
+  states_r_deposit states_r -∗
   publicly_linked_in_r (TSeal k t) (TSeal k' t') -∗
   PUB⟨dk, dk'⟩ -∗
   PUB⟨t, t'⟩.
@@ -307,33 +307,33 @@ Section LinkedShape.
 
 Lemma public_linked_in_l states_l :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
-  public_PublicLink_l_consistent states_l -∗
+  states_l_deposit states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
   ∀ t t1' t2', PUB⟨t, t1'⟩ -∗ linked_in_l t t2' -∗ PUB⟨t, t2'⟩.
 Proof.
-iIntros "Hauth Hdeps HPublicLink_consistent" (t t1' t2') "#H1 #H2".
+iIntros "Hauth Hdeps Hconsistent_l" (t t1' t2') "#H1 #H2".
 iDestruct (states_l_linked_in_l_lookup with "Hauth H2") as %[HPending_t|[HPending_t|HPublicLink_t]].
 - by iPoseProof (not_PublicLink_not_public_l (λ _ _, eq_refl) with "Hauth Hdeps [] H1") as "[]".
 - by iPoseProof (not_PublicLink_not_public_l (λ _ _, eq_refl) with "Hauth Hdeps [] H1") as "[]".
-- by iApply ("HPublicLink_consistent" with "[//]").
+- by iApply ("Hconsistent_l" with "[//]").
 Qed.
 
 Lemma public_linked_in_r states_r :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits states_r -∗
-  public_PublicLink_r_consistent states_r -∗
+  states_r_deposit states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
   ∀ t1 t2 t', PUB⟨t1, t'⟩ -∗ linked_in_r t2 t' -∗ PUB⟨t2, t'⟩.
 Proof.
-iIntros "Hauth Hdeps HPublicLink_consistent" (t1 t2 t') "#H1 #H2".
+iIntros "Hauth Hdeps Hconsistent_l" (t1 t2 t') "#H1 #H2".
 iDestruct (states_r_linked_in_r_lookup with "Hauth H2") as %[HPending_t|[HPending_t|HPublicLink_t]].
 - by iPoseProof (not_PublicLink_not_public_r (λ _ _, eq_refl) with "Hauth Hdeps [] H1") as "[]".
 - by iPoseProof (not_PublicLink_not_public_r (λ _ _, eq_refl) with "Hauth Hdeps [] H1") as "[]".
-- by iApply ("HPublicLink_consistent" with "[//]").
+- by iApply ("Hconsistent_l" with "[//]").
 Qed.
 
 #[local] Lemma opaque_l_same_shape states_l {t t'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  states_l_deposits states_l -∗
+  states_l_deposit states_l -∗
   opaque_l t -∗ same_shape public t t' -∗ False.
 Proof.
 case: t => [n|a b|a|kt s|k b|s|pt wf nf]; case: t' => /= *;
@@ -349,7 +349,7 @@ Qed.
 
 #[local] Lemma opaque_r_same_shape states_r {t t'} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  states_r_deposits states_r -∗
+  states_r_deposit states_r -∗
   opaque_r t' -∗ same_shape public t t' -∗ False.
 Proof.
 case: t' => [n|a b|a|kt s|k b|s|pt wf nf]; case: t => /= *;
@@ -365,8 +365,8 @@ Qed.
 
 #[local] Lemma linked_shape_same_shape_l states_l {t t1' t2'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  public_PublicLink_l_consistent states_l -∗
-  states_l_deposits states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
+  states_l_deposit states_l -∗
   publicly_linked t t2' -∗
   same_shape public t t1' -∗
   linked_shape public t t2' -∗
@@ -374,29 +374,29 @@ Qed.
 Proof.
 case: t => [n|a b|a|kt s|k b|s|pt wf nf];
   case: t2' => [n2|a2 b2|a2|kt2 s2|k2 b2|s2|pt2 wf2 nf2] /=;
-  iIntros "Hstates #HPublicLink_consistent Hdeps #Hpl #Hs #Hl"; try (by iDestruct "Hl" as "[]");
+  iIntros "Hstates #Hconsistent_l Hdeps #Hpl #Hs #Hl"; try (by iDestruct "Hl" as "[]");
   case: t1' => /= *; try (by iDestruct "Hs" as "[]").
 - iDestruct "Hs" as "[_ Hs]". iDestruct "Hl" as "(<- & [Hl _] & _)". iSplit; first done.
-  by iApply (public_linked_in_l with "Hstates Hdeps HPublicLink_consistent Hs Hl").
+  by iApply (public_linked_in_l with "Hstates Hdeps Hconsistent_l Hs Hl").
 - iDestruct "Hs" as "[Hk Hb]". iDestruct "Hl" as "[[Hkl _] #Hl]".
-  iPoseProof (public_linked_in_l with "Hstates Hdeps HPublicLink_consistent Hk Hkl") as "#Hk2".
+  iPoseProof (public_linked_in_l with "Hstates Hdeps Hconsistent_l Hk Hkl") as "#Hk2".
   iSplit; first done.
   case: k => [?|? ?|?|kt s|? ?|?|? ? ?]; try (by iDestruct "Hl" as "[]").
   case: k2 => [?|? ?|?|kt' s'|? ?|?|? ? ?]; try (by iDestruct "Hl" as "[]").
   case: kt; case: kt'; try (by iDestruct "Hl" as "[]").
   + iDestruct "Hl" as "[Hb2|[Hb2 _]]"; first done.
-    by iApply (public_linked_in_l with "Hstates Hdeps HPublicLink_consistent Hb Hb2").
+    by iApply (public_linked_in_l with "Hstates Hdeps Hconsistent_l Hb Hb2").
   + by iDestruct "Hl" as "[_ Hb2]".
   + iDestruct "Hpl" as "[Hpl _]".
     by iApply (public_TSeal_l_open with "Hstates Hdeps Hpl Hk2").
 - iDestruct "Hl" as "[Hl _]".
-  by iApply (public_linked_in_l with "Hstates Hdeps HPublicLink_consistent Hs Hl").
+  by iApply (public_linked_in_l with "Hstates Hdeps Hconsistent_l Hs Hl").
 Qed.
 
 #[local] Lemma linked_shape_same_shape_r states_r {t1 t2 t'} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  public_PublicLink_r_consistent states_r -∗
-  states_r_deposits states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
+  states_r_deposit states_r -∗
   publicly_linked t2 t' -∗
   same_shape public t1 t' -∗
   linked_shape public t2 t' -∗
@@ -404,23 +404,23 @@ Qed.
 Proof.
 case: t' => [n|a b|a|kt s|k b|s|pt wf nf];
   case: t2 => [n2|a2 b2|a2|kt2 s2|k2 b2|s2|pt2 wf2 nf2] /=;
-  iIntros "Hstates #HPublicLink_consistent Hdeps #Hpl #Hs #Hl"; try (by iDestruct "Hl" as "[]");
+  iIntros "Hstates #Hconsistent_l Hdeps #Hpl #Hs #Hl"; try (by iDestruct "Hl" as "[]");
   case: t1 => /= *; try (by iDestruct "Hs" as "[]").
 - iDestruct "Hs" as "[_ Hs]". iDestruct "Hl" as "(%Heq & [_ Hl] & _)". subst kt2. iSplit; first done.
-  by iApply (public_linked_in_r with "Hstates Hdeps HPublicLink_consistent Hs Hl").
+  by iApply (public_linked_in_r with "Hstates Hdeps Hconsistent_l Hs Hl").
 - iDestruct "Hs" as "[Hk Hb]". iDestruct "Hl" as "[[_ Hkl] #Hl]".
-  iPoseProof (public_linked_in_r with "Hstates Hdeps HPublicLink_consistent Hk Hkl") as "#Hk2".
+  iPoseProof (public_linked_in_r with "Hstates Hdeps Hconsistent_l Hk Hkl") as "#Hk2".
   iSplit; first done.
   case: k2 => [?|? ?|?|kt' s'|? ?|?|? ? ?]; try (by iDestruct "Hl" as "[]").
   case: k => [?|? ?|?|kt s|? ?|?|? ? ?]; try (by iDestruct "Hl" as "[]").
   case: kt; case: kt'; try (by iDestruct "Hl" as "[]").
   + iDestruct "Hl" as "[Hb2|[_ Hb2]]"; first done.
-    by iApply (public_linked_in_r with "Hstates Hdeps HPublicLink_consistent Hb Hb2").
+    by iApply (public_linked_in_r with "Hstates Hdeps Hconsistent_l Hb Hb2").
   + by iDestruct "Hl" as "[_ Hb2]".
   + iDestruct "Hpl" as "[_ Hpl]".
     by iApply (public_TSeal_r_open with "Hstates Hdeps Hpl Hk2").
 - iDestruct "Hl" as "[_ Hl]".
-  by iApply (public_linked_in_r with "Hstates Hdeps HPublicLink_consistent Hs Hl").
+  by iApply (public_linked_in_r with "Hstates Hdeps Hconsistent_l Hs Hl").
 Qed.
 
 End LinkedShape.
@@ -455,73 +455,73 @@ Section PartBij.
 
 #[local] Lemma public_part_bij_1_shape states_l {t t1' t2'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  public_PublicLink_l_consistent states_l -∗
-  states_l_deposits states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
+  states_l_deposit states_l -∗
   PUB⟨t, t1'⟩ -∗
   PUB⟨t, t2'⟩ -∗
   ⌜t1' = t2'⌝ ∨
   (same_shape public t t1' ∧ same_shape public t t2').
 Proof.
-iIntros "Hstates #HPublicLink_consistent Hdeps #H1 #H2".
+iIntros "Hstates #Hconsistent_l Hdeps #H1 #H2".
 iDestruct (public_cases with "H1") as "[Hs1|(Hl1 & [Hk1|[Ho1 _]])]";
 iDestruct (public_cases with "H2") as "[Hs2|(Hl2 & [Hk2|[Ho2 _]])]";
   try (iLeft; by iApply (publicly_linked_agree_l with "Hl1 Hl2")).
 - iRight. by iSplit.
 - iRight. iSplit; first done.
-  by iApply (linked_shape_same_shape_l with "Hstates HPublicLink_consistent Hdeps Hl2 Hs1 Hk2").
+  by iApply (linked_shape_same_shape_l with "Hstates Hconsistent_l Hdeps Hl2 Hs1 Hk2").
 - by iDestruct (opaque_l_same_shape with "Hstates Hdeps Ho2 Hs1") as "[]".
 - iRight. iSplit; last done.
-  by iApply (linked_shape_same_shape_l with "Hstates HPublicLink_consistent Hdeps Hl1 Hs2 Hk1").
+  by iApply (linked_shape_same_shape_l with "Hstates Hconsistent_l Hdeps Hl1 Hs2 Hk1").
 - by iDestruct (opaque_l_same_shape with "Hstates Hdeps Ho1 Hs2") as "[]".
 Qed.
 
 #[local] Lemma public_part_bij_2_shape states_r {t1 t2 t'} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  public_PublicLink_r_consistent states_r -∗
-  states_r_deposits states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
+  states_r_deposit states_r -∗
   PUB⟨t1, t'⟩ -∗
   PUB⟨t2, t'⟩ -∗
   ⌜t1 = t2⌝ ∨
   (same_shape public t1 t' ∧ same_shape public t2 t').
 Proof.
-iIntros "Hstates #HPublicLink_consistent Hdeps #H1 #H2".
+iIntros "Hstates #Hconsistent_l Hdeps #H1 #H2".
 iDestruct (public_cases with "H1") as "[Hs1|(Hl1 & [Hk1|[_ Ho1]])]";
 iDestruct (public_cases with "H2") as "[Hs2|(Hl2 & [Hk2|[_ Ho2]])]";
   try (iLeft; by iApply (publicly_linked_agree_r with "Hl1 Hl2")).
 - iRight. by iSplit.
 - iRight. iSplit; first done.
-  by iApply (linked_shape_same_shape_r with "Hstates HPublicLink_consistent Hdeps Hl2 Hs1 Hk2").
+  by iApply (linked_shape_same_shape_r with "Hstates Hconsistent_l Hdeps Hl2 Hs1 Hk2").
 - by iDestruct (opaque_r_same_shape with "Hstates Hdeps Ho2 Hs1") as "[]".
 - iRight. iSplit; last done.
-  by iApply (linked_shape_same_shape_r with "Hstates HPublicLink_consistent Hdeps Hl1 Hs2 Hk1").
+  by iApply (linked_shape_same_shape_r with "Hstates Hconsistent_l Hdeps Hl1 Hs2 Hk1").
 - by iDestruct (opaque_r_same_shape with "Hstates Hdeps Ho1 Hs2") as "[]".
 Qed.
 
 Lemma public_part_bij_1_auth states_l {t t1' t2'} :
   own public_states_l (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_l)) -∗
-  public_PublicLink_l_consistent states_l -∗
-  states_l_deposits states_l -∗
+  states_l_publicly_linked_consistent states_l -∗
+  states_l_deposit states_l -∗
   PUB⟨t, t1'⟩ -∗
   PUB⟨t, t2'⟩ -∗
   ⌜t1' = t2'⌝.
 Proof.
-iIntros "Hstates_l HPublicLink_consistent Hdeps #H1 #H2".
+iIntros "Hstates_l Hconsistent_l Hdeps #H1 #H2".
 iInduction t as [n|a b|a|kt s|k b|s|pt wf nf] "IH" using term_ind' forall (t1' t2') "H1 H2";
   iDestruct (public_part_bij_1_shape
-               with "Hstates_l HPublicLink_consistent Hdeps H1 H2") as "#Hc";
+               with "Hstates_l Hconsistent_l Hdeps H1 H2") as "#Hc";
   iDestruct "Hc" as "[%|[Hs1 Hs2]]"; try done;
   case: t1' => /= *; try (by iDestruct "Hs1" as "[]");
   case: t2' => /= *; try (by iDestruct "Hs2" as "[]").
 - iDestruct "Hs1" as %->. by iDestruct "Hs2" as %->.
 - iDestruct "Hs1" as "[Ha1 Hb1]". iDestruct "Hs2" as "[Ha2 Hb2]".
-  iDestruct ("IH" with "Hstates_l HPublicLink_consistent Hdeps Ha1 Ha2") as %->.
-  by iDestruct ("IH1" with "Hstates_l HPublicLink_consistent Hdeps Hb1 Hb2") as %->.
+  iDestruct ("IH" with "Hstates_l Hconsistent_l Hdeps Ha1 Ha2") as %->.
+  by iDestruct ("IH1" with "Hstates_l Hconsistent_l Hdeps Hb1 Hb2") as %->.
 - iDestruct "Hs1" as "[<- Hs1]". iDestruct "Hs2" as "[<- Hs2]".
-  by iDestruct ("IH" with "Hstates_l HPublicLink_consistent Hdeps Hs1 Hs2") as %->.
+  by iDestruct ("IH" with "Hstates_l Hconsistent_l Hdeps Hs1 Hs2") as %->.
 - iDestruct "Hs1" as "[Hk1 Hb1]". iDestruct "Hs2" as "[Hk2 Hb2]".
-  iDestruct ("IH" with "Hstates_l HPublicLink_consistent Hdeps Hk1 Hk2") as %->.
-  by iDestruct ("IH1" with "Hstates_l HPublicLink_consistent Hdeps Hb1 Hb2") as %->.
-- by iDestruct ("IH" with "Hstates_l HPublicLink_consistent Hdeps Hs1 Hs2") as %->.
+  iDestruct ("IH" with "Hstates_l Hconsistent_l Hdeps Hk1 Hk2") as %->.
+  by iDestruct ("IH1" with "Hstates_l Hconsistent_l Hdeps Hb1 Hb2") as %->.
+- by iDestruct ("IH" with "Hstates_l Hconsistent_l Hdeps Hs1 Hs2") as %->.
 Qed.
 
 #[local] Lemma public_part_bij_1_open states_l states_r t t1' t2' :
@@ -530,8 +530,8 @@ Qed.
   PUB⟨t, t2'⟩ -∗
   ⌜t1' = t2'⌝.
 Proof.
-iIntros "(([Hstates_l _] & _) & [Hdeps _] & [HPublicLink_consistent _]) #H1 #H2".
-by iApply (public_part_bij_1_auth with "Hstates_l HPublicLink_consistent Hdeps H1 H2").
+iIntros "(([Hstates_l _] & _) & [Hdeps _] & [Hconsistent_l _]) #H1 #H2".
+by iApply (public_part_bij_1_auth with "Hstates_l Hconsistent_l Hdeps H1 H2").
 Qed.
 
 Lemma public_part_bij_1_fupd E t t1' t2' :
@@ -550,29 +550,29 @@ Qed.
 
 Lemma public_part_bij_2_auth states_r {t1 t2 t'} :
   own public_states_r (● ((λ st, ● Some st ⋅ ◯ Some st) <$> states_r)) -∗
-  public_PublicLink_r_consistent states_r -∗
-  states_r_deposits states_r -∗
+  states_r_publicly_linked_consistent states_r -∗
+  states_r_deposit states_r -∗
   PUB⟨t1, t'⟩ -∗
   PUB⟨t2, t'⟩ -∗
   ⌜t1 = t2⌝.
 Proof.
-iIntros "Hstates_r HPublicLink_consistent Hdeps #H1 #H2".
+iIntros "Hstates_r Hconsistent_l Hdeps #H1 #H2".
 iInduction t' as [n'|a' b'|a'|kt' s'|k' b'|s'|pt' wf' nf'] "IH" using term_ind' forall (t1 t2) "H1 H2";
   iDestruct (public_part_bij_2_shape
-               with "Hstates_r HPublicLink_consistent Hdeps H1 H2") as "#Hc";
+               with "Hstates_r Hconsistent_l Hdeps H1 H2") as "#Hc";
   iDestruct "Hc" as "[%|[Hs1 Hs2]]"; try done;
   case: t1 => /= *; try (by iDestruct "Hs1" as "[]");
   case: t2 => /= *; try (by iDestruct "Hs2" as "[]").
 - iDestruct "Hs1" as %->. by iDestruct "Hs2" as %->.
 - iDestruct "Hs1" as "[Ha1 Hb1]". iDestruct "Hs2" as "[Ha2 Hb2]".
-  iDestruct ("IH" with "Hstates_r HPublicLink_consistent Hdeps Ha1 Ha2") as %->.
-  by iDestruct ("IH1" with "Hstates_r HPublicLink_consistent Hdeps Hb1 Hb2") as %->.
+  iDestruct ("IH" with "Hstates_r Hconsistent_l Hdeps Ha1 Ha2") as %->.
+  by iDestruct ("IH1" with "Hstates_r Hconsistent_l Hdeps Hb1 Hb2") as %->.
 - iDestruct "Hs1" as "[-> Hs1]". iDestruct "Hs2" as "[-> Hs2]".
-  by iDestruct ("IH" with "Hstates_r HPublicLink_consistent Hdeps Hs1 Hs2") as %->.
+  by iDestruct ("IH" with "Hstates_r Hconsistent_l Hdeps Hs1 Hs2") as %->.
 - iDestruct "Hs1" as "[Hk1 Hb1]". iDestruct "Hs2" as "[Hk2 Hb2]".
-  iDestruct ("IH" with "Hstates_r HPublicLink_consistent Hdeps Hk1 Hk2") as %->.
-  by iDestruct ("IH1" with "Hstates_r HPublicLink_consistent Hdeps Hb1 Hb2") as %->.
-- by iDestruct ("IH" with "Hstates_r HPublicLink_consistent Hdeps Hs1 Hs2") as %->.
+  iDestruct ("IH" with "Hstates_r Hconsistent_l Hdeps Hk1 Hk2") as %->.
+  by iDestruct ("IH1" with "Hstates_r Hconsistent_l Hdeps Hb1 Hb2") as %->.
+- by iDestruct ("IH" with "Hstates_r Hconsistent_l Hdeps Hs1 Hs2") as %->.
 Qed.
 
 #[local] Lemma public_part_bij_2_open states_l states_r t1 t2 t' :
@@ -581,8 +581,8 @@ Qed.
   PUB⟨t2, t'⟩ -∗
   ⌜t1 = t2⌝.
 Proof.
-iIntros "((_ & [Hstates_r _] & _) & [_ Hdeps] & [_ HPublicLink_consistent_r]) #H1 #H2".
-by iApply (public_part_bij_2_auth with "Hstates_r HPublicLink_consistent_r Hdeps H1 H2").
+iIntros "((_ & [Hstates_r _] & _) & [_ Hdeps] & [_ Hconsistent_r]) #H1 #H2".
+by iApply (public_part_bij_2_auth with "Hstates_r Hconsistent_r Hdeps H1 H2").
 Qed.
 
 Lemma public_part_bij_2_fupd E t1 t2 t' :
