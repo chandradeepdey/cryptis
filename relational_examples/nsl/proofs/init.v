@@ -91,15 +91,17 @@ Lemma m2_decode m m' :
        m2_comp x1 x1' x2 x2' x3 x3').
 Proof.
 iIntros "#HR [#Hm|(%x1 & %x1' & %x2 & %x2' & [-> ->] & #Hf & #Hl)]".
-- iDestruct (public_to_list_length 3 with "Hm") as "[%Hnone|(%ts & %ts' & %Hsome & [%Hlen|[%Hlen Hts]])]".
-  + by iLeft.
-  + iRight. iExists ts, ts'. iSplit; first done. by iLeft.
-  + iRight. iExists ts, ts'. iSplit; first done. iRight.
-    iDestruct (big_sepL2_length with "Hts") as %Hlen'.
-    case: ts ts' Hsome Hlen Hlen' => [|x1 [|x2 [|x3 []]]] //= [|x1' [|x2' [|x3' []]]] //= Hsome _ _.
-    iDestruct "Hts" as "(#H1 & #H2 & #H3 & _)".
-    iExists x1, x2, x3, x1', x2', x3'. iSplit; first done.
-    iSplit; first done. iLeft. by iSplit.
+- iPoseProof (public_to_list with "Hm") as "Hts".
+  destruct (Spec.to_list m) as [ts|], (Spec.to_list m') as [ts'|]; try done;
+    last by iLeft.
+  iDestruct (big_sepL2_length with "Hts") as %Hlen.
+  iRight. iExists ts, ts'. iSplit; first done.
+  case: (decide (length ts = 3)) => Hn; last by iLeft; iPureIntro; lia.
+  iRight.
+  case: ts ts' Hn Hlen => [|x1 [|x2 [|x3 []]]] //= [|x1' [|x2' [|x3' []]]] //= _ _.
+  iDestruct "Hts" as "(#H1 & #H2 & #H3 & _)".
+  iExists x1, x2, x3, x1', x2', x3'. iSplit; first done.
+  iSplit; first done. iLeft. by iSplit.
 - iRight. iExists _, _. rewrite /m2_pl !Spec.of_listK. iSplit; first done.
   iRight. iExists x1, x2, (Spec.pkey skR), x1', x2', (Spec.pkey skR'). iSplit; first done.
   iDestruct "HR" as "(_ & _ & _ & _ & #Hpk & _)". iSplit; first done.

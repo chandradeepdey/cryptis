@@ -1,9 +1,7 @@
 (** * Structural rules for [PUB]
 
-- [Constructors]: characterization of [PUB] for integers, pairs, nonces,
-  keys, hashes, tags, and lists.
-- [Ciphertexts]: characterization of [PUB] for sealed terms and
-  encryption. *)
+Characterization of [PUB] for integers, pairs, nonces, keys, hashes, tags,
+lists, sealed terms, and encryption. *)
 
 From reloc Require Import reloc.
 From cryptis Require Import cryptis.
@@ -27,26 +25,16 @@ Implicit Types st : state.
 Implicit Types states_l states_r : gmap term state.
 Implicit Types P : term -> term -> iProp.
 
-Section Constructors.
-
 Lemma public_minted t t' :
   PUB⟨t, t'⟩ ⊢ minted t ∗ minted_spec t'.
 Proof. case: t => *; iIntros "(#? & #? & _)"; by iFrame "#". Qed.
 
 Lemma public_cases t t' :
-  PUB⟨t, t'⟩ -∗
+  PUB⟨t, t'⟩ ⊢
   same_shape public t t' ∨
   (publicly_linked t t' ∧
    (linked_shape public t t' ∨ (opaque_l t ∧ opaque_r t'))).
 Proof. case: t => *; by iIntros "(_ & _ & ?)". Qed.
-
-Lemma public_opaque t t' :
-  minted t -∗ minted_spec t' -∗ publicly_linked t t' -∗
-  opaque_l t -∗ opaque_r t' -∗ PUB⟨t, t'⟩.
-Proof.
-case: t => *; iIntros "#? #? #? #? #?";
-  do 2 (iSplit; try done); iRight; iSplit; try done; iRight; by iSplit.
-Qed.
 
 Lemma public_TInt n n' :
   PUB⟨TInt n, TInt n'⟩ ⊣⊢ ⌜n = n'⌝.
@@ -57,7 +45,7 @@ rewrite /= minted_TInt minted_spec_TInt. iSplit.
 Qed.
 
 Lemma public_TInt_term n (t' : term) :
-  PUB⟨TInt n, t'⟩ -∗ ⌜t' = TInt n⌝.
+  PUB⟨TInt n, t'⟩ ⊢ ⌜t' = TInt n⌝.
 Proof.
 case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
@@ -65,7 +53,7 @@ by iDestruct "H" as %->.
 Qed.
 
 Lemma public_term_TInt (t : term) n :
-  PUB⟨t, TInt n⟩ -∗ ⌜t = TInt n⌝.
+  PUB⟨t, TInt n⟩ ⊢ ⌜t = TInt n⌝.
 Proof.
 case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
@@ -85,7 +73,7 @@ rewrite /= minted_TPair minted_spec_TPair. iSplit.
 Qed.
 
 Lemma public_TPair_term t1 t2 (t' : term) :
-  PUB⟨TPair t1 t2, t'⟩ -∗
+  PUB⟨TPair t1 t2, t'⟩ ⊢
   ∃ t1' t2', ⌜t' = TPair t1' t2'⌝.
 Proof.
 case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
@@ -94,7 +82,7 @@ by iExists _, _.
 Qed.
 
 Lemma public_term_TPair (t : term) t1' t2' :
-  PUB⟨t, TPair t1' t2'⟩ -∗
+  PUB⟨t, TPair t1' t2'⟩ ⊢
   ∃ t1 t2, ⌜t = TPair t1 t2⌝.
 Proof.
 case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
@@ -114,11 +102,11 @@ rewrite /=. iSplit.
 Qed.
 
 Lemma public_TNonce_term a (t' : term) :
-  PUB⟨TNonce a, t'⟩ -∗ publicly_linked (TNonce a) t'.
+  PUB⟨TNonce a, t'⟩ ⊢ publicly_linked (TNonce a) t'.
 Proof. rewrite /=. by iIntros "(_ & _ & [[]|[? _]])". Qed.
 
 Lemma public_term_TNonce (t : term) a' :
-  PUB⟨t, TNonce a'⟩ -∗ publicly_linked t (TNonce a').
+  PUB⟨t, TNonce a'⟩ ⊢ publicly_linked t (TNonce a').
 Proof. case: t => /= *; by iIntros "(_ & _ & [[]|[? _]])". Qed.
 
 Lemma public_nonce t t' :
@@ -127,11 +115,11 @@ Lemma public_nonce t t' :
 Proof. move=> /is_nonceP [a ->] /is_nonceP [a' ->]. exact: public_TNonce. Qed.
 
 Lemma public_nonce_term t t' :
-  is_nonce t → PUB⟨t, t'⟩ -∗ publicly_linked t t'.
+  is_nonce t → PUB⟨t, t'⟩ ⊢ publicly_linked t t'.
 Proof. move=> /is_nonceP [a ->]. exact: public_TNonce_term. Qed.
 
 Lemma public_term_nonce t t' :
-  is_nonce t' → PUB⟨t, t'⟩ -∗ publicly_linked t t'.
+  is_nonce t' → PUB⟨t, t'⟩ ⊢ publicly_linked t t'.
 Proof. move=> /is_nonceP [a' ->]. exact: public_term_TNonce. Qed.
 
 Lemma public_TKey kt kt' t t' :
@@ -169,7 +157,7 @@ iSplit.
 Qed.
 
 Lemma public_TKey_term kt t (t' : term) :
-  PUB⟨TKey kt t, t'⟩ -∗ ∃ t1', ⌜t' = TKey kt t1'⌝.
+  PUB⟨TKey kt t, t'⟩ ⊢ ∃ t1', ⌜t' = TKey kt t1'⌝.
 Proof.
 case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
   try (by iDestruct "H" as "[]").
@@ -177,39 +165,15 @@ all: iDestruct "H" as "[-> _]"; by iExists _.
 Qed.
 
 Lemma public_term_TKey (t : term) kt' t' :
-  PUB⟨t, TKey kt' t'⟩ -∗ ∃ t1, ⌜t = TKey kt' t1⌝.
+  PUB⟨t, TKey kt' t'⟩ ⊢ ∃ t1, ⌜t = TKey kt' t1⌝.
 Proof.
 case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists _.
 Qed.
 
-Lemma secret_in_l_TKey_public kt s t' :
-  is_nonce s →
-  secret_in_l s -∗ secret_in_l (TKey kt s) -∗ PUB⟨TKey kt s, t'⟩ -∗ False.
-Proof.
-iIntros (Hs) "#sec #sec_k #H".
-iDestruct (public_TKey_term with "H") as %[s' ->].
-iDestruct (public_TKey with "H") as "[_ [Hs|(_ & _ & [Hl _] & _)]]".
-- iDestruct (public_nonce_term _ Hs with "Hs") as "[Hl _]".
-  by iApply (secret_in_l_publicly_linked_in_l with "sec Hl").
-- by iApply (secret_in_l_publicly_linked_in_l with "sec_k Hl").
-Qed.
-
-Lemma secret_in_r_TKey_public kt s' t :
-  is_nonce s' →
-  secret_in_r s' -∗ secret_in_r (TKey kt s') -∗ PUB⟨t, TKey kt s'⟩ -∗ False.
-Proof.
-iIntros (Hs') "#sec #sec_k #H".
-iDestruct (public_term_TKey with "H") as %[s ->].
-iDestruct (public_TKey with "H") as "[_ [Hs|(_ & _ & [_ Hl] & _)]]".
-- iDestruct (public_term_nonce _ Hs' with "Hs") as "[_ Hl]".
-  by iApply (secret_in_r_publicly_linked_in_r with "sec Hl").
-- by iApply (secret_in_r_publicly_linked_in_r with "sec_k Hl").
-Qed.
-
 Lemma public_pkey t t' :
-  PUB⟨t, t'⟩ -∗ PUB⟨Spec.pkey t, Spec.pkey t'⟩.
+  PUB⟨t, t'⟩ ⊢ PUB⟨Spec.pkey t, Spec.pkey t'⟩.
 Proof.
 iIntros "#H".
 case ek: (Spec.to_key t) => [[kt s]|]; last first.
@@ -263,7 +227,7 @@ rewrite /= minted_THash minted_spec_THash. iSplit.
 Qed.
 
 Lemma public_THash_term t (t' : term) :
-  PUB⟨THash t, t'⟩ -∗
+  PUB⟨THash t, t'⟩ ⊢
   (∃ t1', ⌜t' = THash t1'⌝) ∨
   (publicly_linked (THash t) t' ∧ secret_in_l t ∧ opaque_r t').
 Proof.
@@ -273,7 +237,7 @@ all: iLeft; by iExists _.
 Qed.
 
 Lemma public_term_THash (t : term) t' :
-  PUB⟨t, THash t'⟩ -∗
+  PUB⟨t, THash t'⟩ ⊢
   (∃ t1, ⌜t = THash t1⌝) ∨
   (publicly_linked t (THash t') ∧ opaque_l t ∧ secret_in_r t').
 Proof.
@@ -290,7 +254,7 @@ rewrite [Tag]unlock public_TInt. iSplit.
 Qed.
 
 Lemma public_Tag_term N (t' : term) :
-  PUB⟨Tag N, t'⟩ -∗
+  PUB⟨Tag N, t'⟩ ⊢
   ⌜t' = Tag N⌝.
 Proof.
 iIntros "#H".
@@ -299,7 +263,7 @@ by iPoseProof (public_TInt_term with "H") as "->".
 Qed.
 
 Lemma public_term_Tag (t : term) N' :
-  PUB⟨t, Tag N'⟩ -∗
+  PUB⟨t, Tag N'⟩ ⊢
   ⌜t = Tag N'⌝.
 Proof.
 iIntros "#H".
@@ -315,7 +279,7 @@ by rewrite [Spec.tag]unlock public_TPair public_Tag.
 Qed.
 
 Lemma public_tag_term N t (t' : term) :
-  PUB⟨Spec.tag (Tag N) t, t'⟩ -∗
+  PUB⟨Spec.tag (Tag N) t, t'⟩ ⊢
   ∃ t1', ⌜t' = Spec.tag (Tag N) t1'⌝.
 Proof.
 iIntros "#H".
@@ -328,7 +292,7 @@ by iExists t2'.
 Qed.
 
 Lemma public_term_tag (t : term) N t' :
-  PUB⟨t, Spec.tag (Tag N) t'⟩ -∗
+  PUB⟨t, Spec.tag (Tag N) t'⟩ ⊢
   ∃ t1, ⌜t = Spec.tag (Tag N) t1⌝.
 Proof.
 iIntros "#H".
@@ -377,23 +341,6 @@ all: case: ts' => [|t' ts']; rewrite [Spec.of_list]unlock /=.
 all: by iDestruct "Hm" as "(_ & _ & [[]|(_ & [[]|[_ []]])])".
 Qed.
 
-Lemma public_to_list_length n m m' :
-  PUB⟨m, m'⟩ ⊢
-  ⌜Spec.to_list m = None ∧ Spec.to_list m' = None⌝ ∨
-  ∃ ts ts', ⌜Spec.to_list m = Some ts ∧ Spec.to_list m' = Some ts'⌝ ∗
-    (⌜length ts ≠ n ∧ length ts' ≠ n⌝ ∨
-     ⌜length ts = n⌝ ∗ [∗ list] t; t' ∈ ts; ts', PUB⟨t, t'⟩).
-Proof.
-iIntros "#Hm". iPoseProof (public_to_list with "Hm") as "Hl".
-destruct (Spec.to_list m) as [ts|], (Spec.to_list m') as [ts'|]; try done.
-- iDestruct (big_sepL2_length with "Hl") as %Hlen.
-  iRight. iExists ts, ts'. iSplit; first done.
-  case: (decide (length ts = n)) => Hn.
-  + iRight. by iSplit.
-  + iLeft. iPureIntro. lia.
-- by iLeft.
-Qed.
-
 Lemma public_of_list (ts ts' : list term) :
   ([∗ list] t; t' ∈ ts; ts', PUB⟨t, t'⟩) ⊢ PUB⟨Spec.of_list ts, Spec.of_list ts'⟩.
 Proof.
@@ -405,6 +352,21 @@ elim: ts ts' => [|t ts IH] [|t' ts']; iIntros "H"; cbn [foldr];
   iSplit; first done. by iApply IH.
 Qed.
 
+Lemma public_adec_key s s' :
+  PUB⟨AEncKey s, AEncKey s'⟩ ⊣⊢
+  PUB⟨s, s'⟩ ∨
+  (minted (AEncKey s) ∧ minted_spec (AEncKey s') ∧
+   publicly_linked (AEncKey s) (AEncKey s') ∧
+   linked s s' ∧
+   PUB⟨Spec.pkey (AEncKey s), Spec.pkey (AEncKey s')⟩).
+Proof.
+rewrite [term_of_aenc_key]unlock.
+rewrite -[seed_of_aenc_key (AEncKey s)]/s -[seed_of_aenc_key (AEncKey s')]/s'.
+rewrite -[Spec.pkey (TKey ADec s)]/(TKey AEnc s) -[Spec.pkey (TKey ADec s')]/(TKey AEnc s').
+rewrite !minted_TKey !minted_spec_TKey public_TKey.
+iSplit; [iIntros "#[_ ?]" | iIntros "#?"; iSplit]; done.
+Qed.
+
 Lemma public_adec_key' (k k' : aenc_key) :
   PUB⟨k, k'⟩ ⊣⊢
   PUB⟨seed_of_aenc_key k, seed_of_aenc_key k'⟩ ∨
@@ -412,16 +374,10 @@ Lemma public_adec_key' (k k' : aenc_key) :
    publicly_linked k k' ∧
    linked (seed_of_aenc_key k) (seed_of_aenc_key k') ∧
    PUB⟨Spec.pkey k, Spec.pkey k'⟩).
-Proof.
-rewrite [term_of_aenc_key]unlock.
-set s := seed_of_aenc_key k. set s' := seed_of_aenc_key k'.
-rewrite -[Spec.pkey (TKey ADec s)]/(TKey AEnc s) -[Spec.pkey (TKey ADec s')]/(TKey AEnc s').
-rewrite !minted_TKey !minted_spec_TKey public_TKey.
-iSplit; [iIntros "#[_ ?]" | iIntros "#?"; iSplit]; done.
-Qed.
+Proof. case: k k' => [s] [s']. exact: public_adec_key. Qed.
 
-Lemma public_aenc_key_term (k : aenc_key) (t' : term) :
-  PUB⟨k, t'⟩ -∗
+Lemma public_adec_key_term (k : aenc_key) (t' : term) :
+  PUB⟨k, t'⟩ ⊢
   ∃ (k' : aenc_key), ⌜t' = k'⌝.
 Proof.
 rewrite [term_of_aenc_key]unlock /=.
@@ -430,8 +386,8 @@ case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
 all: iDestruct "H" as "[<- _]"; by iExists (AEncKey _).
 Qed.
 
-Lemma public_term_aenc_key (t : term) (k' : aenc_key) :
-  PUB⟨t, k'⟩ -∗
+Lemma public_term_adec_key (t : term) (k' : aenc_key) :
+  PUB⟨t, k'⟩ ⊢
   ∃ (k : aenc_key), ⌜t = k⌝.
 Proof.
 rewrite [term_of_aenc_key]unlock /=.
@@ -461,8 +417,8 @@ iSplit.
   + iApply public_TKey. iSplit; first done. iRight. by iFrame "#".
 Qed.
 
-Lemma public_aenc_key_pkey_term (sk : aenc_key) (t' : term) :
-  PUB⟨Spec.pkey sk, t'⟩ -∗
+Lemma public_aenc_key_term (sk : aenc_key) (t' : term) :
+  PUB⟨Spec.pkey sk, t'⟩ ⊢
   ∃ (sk' : aenc_key), ⌜t' = Spec.pkey sk'⌝.
 Proof.
 rewrite /Spec.pkey [term_of_aenc_key]unlock /=.
@@ -471,8 +427,8 @@ case: t' => /= *; iIntros "(_ & _ & [H|(_ & [H|[H _]])])";
 all: iDestruct "H" as "[<- _]"; by iExists (AEncKey _).
 Qed.
 
-Lemma public_term_aenc_key_pkey (t : term) (sk' : aenc_key) :
-  PUB⟨t, Spec.pkey sk'⟩ -∗
+Lemma public_term_aenc_key (t : term) (sk' : aenc_key) :
+  PUB⟨t, Spec.pkey sk'⟩ ⊢
   ∃ (sk : aenc_key), ⌜t = Spec.pkey sk⌝.
 Proof.
 rewrite /Spec.pkey [term_of_aenc_key]unlock /=.
@@ -480,10 +436,6 @@ case: t => /= *; iIntros "(_ & _ & [H|(_ & [H|[_ H]])])";
   try (by iDestruct "H" as "[]").
 all: iDestruct "H" as "[-> _]"; by iExists (AEncKey _).
 Qed.
-
-End Constructors.
-
-Section Ciphertexts.
 
 Lemma public_TSeal k k' t t' :
   PUB⟨TSeal k t, TSeal k' t'⟩ ⊣⊢
@@ -535,7 +487,7 @@ iSplit.
 Qed.
 
 Lemma public_TSeal_term k t (t' : term) :
-  PUB⟨TSeal k t, t'⟩ -∗
+  PUB⟨TSeal k t, t'⟩ ⊢
   (∃ k' t1', ⌜t' = TSeal k' t1'⌝) ∨
   (publicly_linked (TSeal k t) t' ∧ opaque_l (TSeal k t) ∧ opaque_r t').
 Proof.
@@ -545,7 +497,7 @@ all: iLeft; by iExists _, _.
 Qed.
 
 Lemma public_term_TSeal (t : term) k' t' :
-  PUB⟨t, TSeal k' t'⟩ -∗
+  PUB⟨t, TSeal k' t'⟩ ⊢
   (∃ k t1, ⌜t = TSeal k t1⌝) ∨
   (publicly_linked t (TSeal k' t') ∧ opaque_l t ∧ opaque_r (TSeal k' t')).
 Proof.
@@ -561,7 +513,5 @@ Proof.
 iIntros "#Hk #Ht". rewrite /Spec.enc public_TSeal. iLeft.
 iSplit; first done. rewrite public_tag. by iSplit.
 Qed.
-
-End Ciphertexts.
 
 End PublicRules.

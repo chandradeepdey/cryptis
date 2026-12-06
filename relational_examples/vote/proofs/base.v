@@ -223,20 +223,19 @@ iLeft. iSplit.
 - iModIntro. by iSplit.
 Qed.
 
-Lemma pub_sign_inv skV w t' :
-  is_nonce (seed_of_sign_key skV) →
-  secret_in_l (seed_of_sign_key skV) -∗ secret_in_l skV -∗
-  PUB⟨TSeal skV w, t'⟩ -∗
+Lemma pub_sign_inv E skV w t' :
+  ↑cryptisN ⊆ E →
+  hypercryptis_ctx -∗ secret_in_l skV -∗ PUB⟨TSeal skV w, t'⟩ ={E}=∗
   ∃ s' w', ⌜t' = TSeal (TKey Sign s') w'⌝ ∧ PUB⟨w, w'⟩ ∧
     publicly_linked (TSeal skV w) t'.
 Proof.
-case: skV => [s] Hnonce. rewrite [term_of_sign_key]unlock.
-iIntros "#sec #sec_k #Ht".
+case: skV => [s] HE. rewrite [term_of_sign_key]unlock.
+iIntros "#Hctx #sec_k #Ht".
 iDestruct (public_TSeal_term with "Ht") as "[(%k' & %w' & ->)|(_ & Ho & _)]";
   last by iSimpl in "Ho"; iDestruct "Ho" as "[]".
 iDestruct (public_TSeal with "Ht") as "[[Hk _]|(_ & _ & Hl & [[_ #Hbox]|[Ho _]])]".
-- iExFalso. by iApply (secret_in_l_TKey_public _ _ Hnonce with "sec sec_k Hk").
-- case: k' => [n'|a' b'|a'|kt' s'|k' b'|s'|pt' wf' nf']; try by iDestruct "Hbox" as "[]".
+- by iMod (secret_in_l_public_fupd with "Hctx sec_k Hk") as "[]".
+- iModIntro. case: k' => [n'|a' b'|a'|kt' s'|k' b'|s'|pt' wf' nf']; try by iDestruct "Hbox" as "[]".
   case: kt'; try by iDestruct "Hbox" as "[]".
   iDestruct "Hbox" as "[_ Hw]".
   iExists s', w'. by eauto.
@@ -257,13 +256,14 @@ Lemma pub_verify_cases skV skV' skT skT' v v' t t' :
     ⌜t = TSeal skV (Spec.tag (Tag (voteN.@"ballot")) ct)⌝ ∧
     ⌜t' = TSeal skV' (Spec.tag (Tag (voteN.@"ballot")) ct')⌝.
 Proof.
-iIntros "#Hctx (%Hnonce & %Hnonce' & _ & _ & #Hpk & #sec & _ & #sec_k & _ & #Hinv) #Ht".
+iIntros "#Hctx (_ & _ & _ & _ & #Hpk & _ & _ & #sec_k & _ & #Hinv) #Ht".
 iMod (public_open_fupd (E:=⊤) _ _ t t' ltac:(solve_ndisj)
         with "Hctx Hpk Ht") as %Hiff.
 rewrite /Spec.dec.
 case: (Spec.openP (Spec.pkey skV) t) Hiff => [k w Hk -> Hiff|Hiff].
 - move/Spec.open_key_signK: Hk => ->.
-  iDestruct (pub_sign_inv _ _ Hnonce with "sec sec_k Ht") as "(%s' & %w' & _ & _ & #Hl)".
+  iMod (pub_sign_inv with "Hctx sec_k Ht")
+    as "(%s' & %w' & _ & _ & #Hl)"; first solve_ndisj.
   iMod (ballot_inv_lookup with "Hctx Hinv Hl") as %(ct & ct' & Ho & Ho' & -> & ->); [solve_ndisj..|].
   iModIntro. iRight. iExists ct, ct'. by repeat iSplit.
 - have Hnone : Spec.open (Spec.pkey skV') t' = None.
