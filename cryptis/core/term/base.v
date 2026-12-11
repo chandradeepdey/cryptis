@@ -372,8 +372,9 @@ Definition to_frac t : tfrac :=
 Lemma unfold_to_frac t :
   Frac.map unfold_term (to_frac t) = PreTerm.to_frac (unfold_term t).
 Proof.
-apply: Frac.map_cancel => m x mr xm; apply: fold_termK.
-by have /andb_True [] := PreTerm.to_frac_atoms _ (wf_unfold_term t) m x mr xm.
+apply: Frac.map_cancel => x xr; apply: fold_termK.
+have /Frac.all_vars_iff wf := PreTerm.to_frac_atoms _ (wf_unfold_term t).
+by have /andb_True [] := wf x xr.
 Qed.
 
 Lemma to_frac_inj t1 t2 : to_frac t1 = to_frac t2 → t1 = t2.
@@ -406,6 +407,9 @@ rewrite is_mod_unfold => nt.
 apply: (Frac.map_inj unfold_term unfold_term_inj).
 by rewrite unfold_to_frac Frac.map_var PreTerm.to_frac_Nmod.
 Qed.
+
+Lemma to_frac_nonce a : is_nonce a → to_frac a = Frac.var a.
+Proof. by move=> /is_nonceP [n ->]; apply: to_frac_Nmod. Qed.
 
 (** The atoms of an exponent are the variables of its fraction. *)
 Definition atoms t : list term := Frac.vars (to_frac t).
@@ -659,6 +663,12 @@ rewrite /bases E elem_of_map; split.
   by rewrite fold_termK.
 - move=> nz; exists (unfold_term k); split; first by rewrite unfold_termK.
   exact/FFun.elem_of_supp.
+Qed.
+
+Lemma log_not_base t k : k ∉ bases t → log k t = TZero.
+Proof.
+move=> Hk. apply: to_frac_inj. rewrite to_frac_TZero.
+by apply: dec_stable => nz; apply: Hk; apply/elem_of_bases.
 Qed.
 
 (** *** Fundamental laws of logarithms

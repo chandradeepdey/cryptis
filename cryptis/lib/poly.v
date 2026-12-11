@@ -841,6 +841,22 @@ apply: car_inj; rewrite !car_map SMS.map_map; apply: SMS.map_ext => m _.
 exact: MSet.map_map.
 Qed.
 
+Lemma map_ext {T U : Type}
+    `{EqDecision T, Lexico T, !StrictOrder (@lexico T _),
+      !TrichotomyT (@lexico T _)}
+    `{EqDecision U, Lexico U, !StrictOrder (@lexico U _),
+      !TrichotomyT (@lexico U _)}
+    (f g : T → U) (p : poly T) :
+  (∀ m x, m ∈ monos p → x ∈ m → f x = g x) → map f p = map g p.
+Proof.
+move=> fg; apply: car_inj; rewrite !car_map.
+apply: SMS.map_ext => m /elem_of_monos m_s.
+rewrite [MSet.map]unlock; congr MSet.of_list.
+apply: list_fmap_ext => i x hx.
+apply: (fg m x m_s); rewrite -MSet.elem_of_elements.
+exact: list_elem_of_lookup_2 hx.
+Qed.
+
 Lemma map_id_ext {T : Type}
     `{EqDecision T, Lexico T, !StrictOrder (@lexico T _),
       !TrichotomyT (@lexico T _)}

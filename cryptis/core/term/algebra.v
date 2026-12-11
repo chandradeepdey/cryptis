@@ -18,9 +18,11 @@ Implicit Types (t k : term) (ts : list term).
     Exponents form a field: [to_frac] is injective and turns [TMul], [TSum],
     [TInv] and [TOpp] into field operations, so identities between exponents
     follow from field identities.  The group laws of [TGMul] and [TExp]
-    follow from logarithms, and the last sections relate the atoms of terms
-    ([atoms]) to the variables of their fractions ([elem_of_atoms_frac]) and
-    describe the powers of bases by monomials ([bases_TExp_mono]). *)
+    follow from logarithms.  The later sections relate the atoms of
+    exponents ([atoms]) to the variables of their fractions
+    ([elem_of_atoms_frac]), define the atoms of group terms
+    ([group_atoms]), and describe the powers of bases by monomials
+    ([bases_TExp_mono]). *)
 
 Section Exponents.
 
@@ -79,6 +81,23 @@ Qed.
 
 End Exponents.
 
+Set Implicit Arguments.
+Unset Strict Implicit.
+Unset Printing Implicit Defensive.
+
+Lemma is_dh_Nmod t : is_dh t → negb (is_mod t).
+Proof.
+have := PreTerm.dh_not_mod (unfold_term t).
+rewrite is_dh_unfold is_mod_unfold.
+by case: (PreTerm.is_dh _) => // /(_ eq_refl) ->.
+Qed.
+
+Lemma is_mod_TOne : is_mod TOne.
+Proof. by rewrite is_mod_unfold unfold_TOne. Qed.
+
+Lemma is_dh_TGOne : is_dh TGOne.
+Proof. by rewrite is_dh_unfold unfold_TGOne. Qed.
+
 (** ** Atoms as exponents *)
 
 Lemma is_mod_TInv_atom t : negb (is_mod t) → is_mod (TInv t).
@@ -90,10 +109,6 @@ rewrite (to_frac_Nmod _ Nmi) to_frac_Nmod // Frac.valuation_inv.
 rewrite !Frac.valuation_var (bool_decide_eq_true_2 (t = t)) //.
 by case: bool_decide => /=; lia.
 Qed.
-
-Set Implicit Arguments.
-Unset Strict Implicit.
-Unset Printing Implicit Defensive.
 
 Lemma atom_frac_neq0 t : negb (is_mod t) → to_frac t ≠ Frac.zero.
 Proof. by move=> Nm; rewrite to_frac_Nmod //; exact: Frac.var_neq0. Qed.
@@ -171,11 +186,35 @@ Qed.
 #[global] Instance TGInv_inj : Inj (=) (=) TGInv.
 Proof. by move=> x y e; rewrite -(TGInvK x) e TGInvK. Qed.
 
+Lemma TGInv_TGOne : TGInv TGOne = TGOne.
+Proof.
+apply: log_inj => k; apply: to_frac_inj.
+by rewrite to_frac_log_TGInv to_frac_log_TGOne Frac.opp_zero.
+Qed.
+
 Lemma TGInv_TGMul t1 t2 : TGInv (TGMul t1 t2) = TGMul (TGInv t1) (TGInv t2).
 Proof.
 apply: log_inj => k; apply: to_frac_inj.
 rewrite to_frac_log_TGInv !to_frac_log_TGMul !to_frac_log_TGInv.
 by move: (to_frac (log k t1)) (to_frac (log k t2)) => a b; ring.
+Qed.
+
+Lemma TGMul_inj_l r t1 t2 : TGMul r t1 = TGMul r t2 → t1 = t2.
+Proof.
+move=> /(f_equal (TGMul (TGInv r))).
+by rewrite !TGMulA TGMul_inv_r !TGMul_unit_l.
+Qed.
+
+Lemma TGMul_div a1 b1 a2 b2 :
+  TGMul a1 b1 = TGMul a2 b2 → TGMul a1 (TGInv a2) = TGMul b2 (TGInv b1).
+Proof.
+move=> E; apply: log_inj => k; apply: to_frac_inj.
+have := f_equal (λ x, to_frac (log k x)) E.
+rewrite /= !to_frac_log_TGMul !to_frac_log_TGInv.
+move: (to_frac (log k a1)) (to_frac (log k b1)) (to_frac (log k a2))
+  (to_frac (log k b2)) => x1 y1 x2 y2 H.
+have -> : x1 = Frac.add (Frac.add x2 y2) (Frac.opp y1) by rewrite -H; ring.
+ring.
 Qed.
 
 (** * Exponentiation *)
@@ -202,6 +241,19 @@ Proof.
 apply: log_inj => k; apply: to_frac_inj.
 rewrite to_frac_log_TExp to_frac_log_TGMul !to_frac_log_TExp to_frac_TSum.
 by move: (to_frac (log k t)) (to_frac a) (to_frac b) => x y z; ring.
+Qed.
+
+Lemma TExp_TZero t : TExp t TZero = TGOne.
+Proof.
+apply: log_inj => k; apply: to_frac_inj.
+by rewrite to_frac_log_TExp to_frac_TZero to_frac_log_TGOne Frac.mul_zero_r.
+Qed.
+
+Lemma TExp_TOpp t e : TExp t (TOpp e) = TGInv (TExp t e).
+Proof.
+apply: log_inj => k; apply: to_frac_inj.
+rewrite to_frac_log_TGInv !to_frac_log_TExp to_frac_TOpp.
+by move: (to_frac (log k t)) (to_frac e) => a b; ring.
 Qed.
 
 Lemma TExpK u v : to_frac v ≠ Frac.zero → TExp (TExp u v) (TInv v) = u.
@@ -317,6 +369,13 @@ Proof. by move=> na ne; rewrite atoms_atom. Qed.
 Lemma not_elem_of_atoms_TZero h : h ∉ atoms TZero.
 Proof. by rewrite elem_of_atoms_frac to_frac_TZero => /(Frac.vars_zero h). Qed.
 
+Lemma atoms_TOne : atoms TOne = [].
+Proof.
+case E: (atoms TOne) => [|x l] //. exfalso.
+have : x ∈ atoms TOne by rewrite E; left.
+rewrite /atoms to_frac_TOne. exact: Frac.vars_one.
+Qed.
+
 Lemma not_elem_of_atoms_frac h t :
   h ∉ atoms t → Frac.all_vars (λ z, z ≠ h) (to_frac t).
 Proof.
@@ -378,6 +437,30 @@ split=> nz e0; first by apply: nz; rewrite e0 Frac.mul_zero_l.
 by apply: nz; exact: Frac.mul_eq0_l _ _ e0 ne.
 Qed.
 
+(** ** Atoms of group terms *)
+
+Definition log_atoms t : list term :=
+  elements (bases t) ≫= (λ k, atoms (log k t)).
+
+Lemma elem_of_log_atoms x t :
+  x ∈ log_atoms t ↔ ∃ k, k ∈ bases t ∧ x ∈ atoms (log k t).
+Proof.
+rewrite /log_atoms list_elem_of_bind.
+split=> -[k [Hx Hk]]; exists k; by rewrite elem_of_elements in Hk *.
+Qed.
+
+Lemma log_atoms_TGOne : log_atoms TGOne = [].
+Proof. by rewrite /log_atoms bases_TGOne elements_empty. Qed.
+
+Definition group_atoms t : list term := elements (bases t) ++ log_atoms t.
+
+Lemma elem_of_group_atoms x t :
+  x ∈ group_atoms t ↔ x ∈ bases t ∨ x ∈ log_atoms t.
+Proof. by rewrite /group_atoms elem_of_app elem_of_elements. Qed.
+
+Lemma group_atoms_TGOne : group_atoms TGOne = [].
+Proof. by rewrite /group_atoms log_atoms_TGOne bases_TGOne elements_empty. Qed.
+
 Section Coefficients.
 
 Add Ring coef_ring : (Frac.frac_ring_theory (T := term)).
@@ -429,13 +512,6 @@ End Coefficients.
 
     Raising a base [k] to a monomial [ν] of atoms gives a power whose only
     logarithm is [ν], at [k] ([to_frac_log_TExp_mono]). *)
-
-Lemma is_dh_Nmod t : is_dh t → negb (is_mod t).
-Proof.
-have := PreTerm.dh_not_mod (unfold_term t).
-rewrite is_dh_unfold is_mod_unfold.
-by case: (PreTerm.is_dh _) => // /(_ eq_refl) ->.
-Qed.
 
 #[local] Lemma all_vars_mono (ν : MSet.mset term) :
   (∀ x, x ∈ ν → negb (is_mod x)) →

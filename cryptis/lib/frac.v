@@ -18,17 +18,18 @@
     [f / g], [- f] and [/ f] denote them in [frac_scope], delimited by
     [%F].
 
-    [vars f] lists the variables of [f], [over vs f] says that they are
-    among [vs] and [all_vars P f] that they satisfy [P].  [valuation x f] is
-    the [x]-adic valuation of [f].  [mono_num f] and [mono_den f] say that
-    the numerator or the denominator of [f] is a monomial, and [laurent f]
-    that both are, i.e. that [f] is a Laurent monomial.  [map f r]
-    renames variables.  [eval radd rO ropp rmul rI rinv f r] evaluates [r]
-    in any field-like structure, sending [var x] to [f x] on the nose; up to
-    an equivalence it is a field morphism on the fractions whose variables
-    [f] sends to units ([eval_add], [eval_mul], [eval_inv]).  The operations
-    are locked, since computing with them in proofs is slow; [unlock]
-    exposes their definitions. *)
+    [vars f] lists the variables of [f], [over vs f] says that they are among
+    [vs] and [all_vars P f] that they satisfy [P].  [valuation x f] is the
+    [x]-adic valuation of [f].  [mono_num f] and [mono_den f] say that the
+    numerator or the denominator of [f] is a monomial, and [laurent f] that both
+    are, i.e. that [f] is a Laurent monomial.  [map f r] renames variables, and
+    a renaming that is injective on the variables of [r] determines [r]
+    ([map_inj_on]).  [eval radd rO ropp rmul rI rinv f r] evaluates [r] in any
+    field-like structure, sending [var x] to [f x] on the nose; up to an
+    equivalence it is a field morphism on the fractions whose variables [f]
+    sends to units ([eval_add], [eval_mul], [eval_inv]).  The operations are
+    locked, since computing with them in proofs is slow; [unlock] exposes their
+    definitions. *)
 
 From elpi.apps Require Import locker.
 From mathcomp Require Import ssreflect.
@@ -427,6 +428,9 @@ Qed.
 
 Lemma of_poly_inj p q : of_poly p = of_poly q → p = q.
 Proof. by move=> /(f_equal num); rewrite !num_of_poly. Qed.
+
+Lemma of_poly_neq0 q : q ≠ Poly.zero → of_poly q ≠ zero.
+Proof. by move=> nq; rewrite zeroE => /of_poly_inj. Qed.
 
 Lemma of_poly_add p q : of_poly (p + q)%P = add p q.
 Proof.
@@ -1083,7 +1087,9 @@ Arguments frac T {_ _ _ _}.
 (** ** Renaming variables
 
     [map f r] renames the variables of [r] with [f], and [map g] undoes it
-    when [g] undoes [f] on the variables of [r] ([map_cancel]). *)
+    when [g] undoes [f] on the variables of [r] ([map_cancel]).  Such a [g]
+    exists when [f] is injective on the variables of [r], and then [r] is
+    determined by its renaming ([map_inj_on]). *)
 
 Section Map.
 
@@ -1138,6 +1144,18 @@ have A : all_vars (λ y, ∃ x, y = f x ∧ x ∈ vars r) (map f r).
   apply: (all_vars_map (λ x, x ∈ vars r)); first by apply/all_vars_iff.
   by move=> x xr; exists x.
 exact: (proj1 (all_vars_iff _ _) A).
+Qed.
+
+Lemma map_ext (f g : T → U) r :
+  (∀ x, x ∈ vars r → f x = g x) → map f r = map g r.
+Proof.
+move=> fg.
+have E p : p = num r ∨ p = den r → Poly.map f p = Poly.map g p.
+  move=> ep; apply: Poly.map_ext => m x mp xm; apply: fg.
+  rewrite /vars elem_of_app.
+  by case: ep => ?; subst p; [left|right]; apply/Poly.elem_of_vars; exists m.
+by rewrite !mapE (E (num r) (or_introl eq_refl))
+  (E (den r) (or_intror eq_refl)).
 Qed.
 
 (** Renaming by an injective function is a field morphism. *)
@@ -1217,11 +1235,13 @@ Context `{EqDecision U, Lexico U}
 Add Ring poly_ring_T' : (Poly.poly_ring_theory (T := T)).
 
 Lemma map_cancel (f : T → U) (g : U → T) r :
-  (∀ m x, m ∈ Poly.monos (num r) ∨ m ∈ Poly.monos (den r) → x ∈ m →
-     g (f x) = x) →
-  map g (map f r) = r.
+  (∀ x, x ∈ vars r → g (f x) = x) → map g (map f r) = r.
 Proof.
 move=> gf.
+have {}gf m x : m ∈ Poly.monos (num r) ∨ m ∈ Poly.monos (den r) → x ∈ m →
+    g (f x) = x.
+  move=> mr xm; apply: gf; rewrite /vars elem_of_app.
+  by case: mr => mr; [left|right]; apply/Poly.elem_of_vars; exists m.
 have Q p : p = num r ∨ p = den r → Poly.map g (Poly.map f p) = p.
   move=> ep; rewrite Poly.map_map; apply: Poly.map_id_ext => m x mp xm.
   by apply: (gf m x) => //; case: ep => ?; subst p; [left|right].
@@ -1249,13 +1269,64 @@ Proof.
 move=> gf; split; first exact: vars_map.
 case=> x [-> xr].
 have xr' : x ∈ vars (map g (map f r)).
-  by rewrite map_cancel // => m z _ _; exact: gf.
+  by rewrite map_cancel // => z _; exact: gf.
 have [u [Ex ur]] := vars_map _ _ _ xr'.
 have [x' [Eu _]] := vars_map _ _ _ ur.
 by rewrite Ex Eu gf -Eu.
 Qed.
 
 End MapCancel.
+
+Section MapInjOn.
+
+Context {T U : Type}.
+Context `{EqDecision T, Lexico T, Inhabited T}
+  `{!StrictOrder (@lexico T _), !TrichotomyT (@lexico T _)}.
+Context `{EqDecision U, Lexico U}
+  `{!StrictOrder (@lexico U _), !TrichotomyT (@lexico U _)}.
+
+#[local] Lemma left_inv_on (f : T → U) (X : list T) :
+  (∀ x y, x ∈ X → y ∈ X → f x = f y → x = y) →
+  ∃ g, ∀ x, x ∈ X → g (f x) = x.
+Proof.
+move=> fX.
+exists (λ y, from_option snd inhabitant (list_find (λ x, f x = y) X)).
+move=> x xX /=; case E: (list_find _ _) => [[i x0]|] /=.
+- move/list_find_Some: E => [xi [fx0 _]].
+  by apply: fX => //; exact: list_elem_of_lookup_2 xi.
+- move/list_find_None: E => /Forall_forall /(_ x).
+  by move/list_elem_of_In: xX => xX /(_ xX).
+Qed.
+
+Lemma elem_of_vars_map_inj_on (f : T → U) r x :
+  (∀ x y, x ∈ vars r → y ∈ vars r → f x = f y → x = y) →
+  x ∈ vars r → f x ∈ vars (map f r).
+Proof.
+move=> fr xr; have [g gf] := left_inv_on f (vars r) fr.
+have xr' : x ∈ vars (map g (map f r)) by rewrite map_cancel.
+have [y [Ex yr]] := vars_map _ _ _ xr'.
+have [x0 [Ey x0r]] := vars_map _ _ _ yr.
+by subst; rewrite gf.
+Qed.
+
+Lemma map_inj_on (f1 f2 : T → U) r1 r2 :
+  (∀ x y, x ∈ vars r1 → y ∈ vars r1 → f1 x = f1 y → x = y) →
+  (∀ x y, x ∈ vars r2 → y ∈ vars r2 → f2 x = f2 y → x = y) →
+  map f1 r1 = map f2 r2 →
+  (∀ x1 x2, x1 ∈ vars r1 → x2 ∈ vars r2 → f1 x1 = f2 x2 → x1 = x2) →
+  r1 = r2.
+Proof.
+move=> inj1 inj2 E Hrel. have [g Hg] := left_inv_on f1 (vars r1) inj1.
+rewrite -(map_cancel _ _ _ Hg) E map_cancel //.
+move=> x2 Hx2.
+have Hz : f2 x2 ∈ vars (map f1 r1).
+{ rewrite E. exact: elem_of_vars_map_inj_on. }
+have [x1 [Ez Hx1]] := vars_map _ _ _ Hz.
+have Hx12 := Hrel x1 x2 Hx1 Hx2 (eq_sym Ez). subst x1.
+rewrite Ez. exact: Hg.
+Qed.
+
+End MapInjOn.
 
 (** Renaming along an injection that preserves [lexico], with a left inverse,
     keeps fractions in canonical form. *)
